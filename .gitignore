@@ -7,3 +7,7 @@
 .plugin-config/
 .claude-dev-helper/
 .*project-structure.md
+
+# Local-only skill (installed with npx skills)
+.claude/skills/design-taste-frontend/
+skills-lock.json
