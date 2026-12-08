@@ -1,0 +1,9 @@
+# Claude Code plugin output
+.complexity-log.md
+.session-summary.md
+.pair-programming-session.md
+.todos-report.md
+.project-structure.md
+.plugin-config/
+.claude-dev-helper/
+.*project-structure.md
