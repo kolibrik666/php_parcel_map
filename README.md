@@ -1,6 +1,6 @@
 # Mapa parcel
 
-Katastrálna mapa Českej republiky: nájde parcelu podľa adresy alebo podľa katastrálneho územia a čísla a ukáže údaje o pozemku, stavbe na ňom a o ochrane prírody (národný park, CHKO, rezervácie, Natura 2000, ochranné pásma, pamätné stromy). Dáta berie naživo z otvorených služieb ČÚZK, nič neukladá.
+Katastrálna mapa Českej republiky: nájde parcelu podľa adresy, podľa obce alebo katastrálneho územia a čísla, alebo kliknutím do mapy, a ukáže údaje o pozemku, stavbe na ňom a o ochrane prírody (národný park, CHKO, rezervácie, Natura 2000, ochranné pásma, pamätné stromy). Dáta berie naživo z otvorených služieb ČÚZK, nič neukladá.
 
 - `backend/`: čisté PHP bez frameworku a bez Composeru, JSON API pod `/api`.
 - `frontend/`: Vue 3 + TypeScript + Vite, mapa v Leaflete.
@@ -49,13 +49,13 @@ Príkaz najprv skontroluje typy (`vue-tsc`) a potom uloží statické súbory do
 |---|---|
 | `GET /api/health` | stav servera |
 | `GET /api/search?q=vinoh` | parcely podľa obce alebo k. ú. a čísla (`Jilem u Sedletína 53/3`), katastrálne územia podľa názvu a adresy podľa ulice a čísla (`Václavské nám. 68, Praha`) |
-| `GET /api/parcel?ku=727164&cislo=4079/1` | parcelu podľa kódu územia a čísla (aj `st. 305`) |
-| `GET /api/parcel-at?lat=50.0755&lng=14.4378` | parcelu pod bodom |
+| `GET /api/parcel?ku=727164&cislo=4079/1` | parcelu podľa kódu územia a čísla (aj `st. 305`): údaje o pozemku, stavby na ňom s adresami, ochranu prírody a obrys |
+| `GET /api/parcel-at?lat=50.0755&lng=14.4378` | parcelu pod bodom, s rovnakými údajmi |
 | `GET /api/parcels?bbox=minLon,minLat,maxLon,maxLat` | parcely v malom výreze mapy ako GeoJSON |
 
 Test parsovania adries: `php -d zend.assertions=1 backend/tests/address_test.php`.
 
-Chybný vstup vráti 400 a výpadok služby ČÚZK 502, v oboch prípadoch s JSON `{"error": "…"}`.
+Chybný vstup vráti 400, neexistujúca parcela 404 a výpadok služby ČÚZK 502, vo všetkých prípadoch s JSON `{"error": "…"}`.
 
 ## Časté problémy
 
