@@ -48,7 +48,7 @@ Príkaz najprv skontroluje typy (`vue-tsc`) a potom uloží statické súbory do
 | Endpoint | Čo vráti |
 |---|---|
 | `GET /api/health` | stav servera |
-| `GET /api/search?q=vinoh` | katastrálne územia podľa názvu a adresy podľa ulice a čísla (`Václavské nám. 68, Praha`) |
+| `GET /api/search?q=vinoh` | parcely podľa obce alebo k. ú. a čísla (`Jilem u Sedletína 53/3`), katastrálne územia podľa názvu a adresy podľa ulice a čísla (`Václavské nám. 68, Praha`) |
 | `GET /api/parcel?ku=727164&cislo=4079/1` | parcelu podľa kódu územia a čísla (aj `st. 305`) |
 | `GET /api/parcel-at?lat=50.0755&lng=14.4378` | parcelu pod bodom |
 | `GET /api/parcels?bbox=minLon,minLat,maxLon,maxLat` | parcely v malom výreze mapy ako GeoJSON |

@@ -8,7 +8,7 @@ declare(strict_types=1);
  * 11000 Praha 1", so a plain prefix match misses abbreviations and the orientation number: find the street first,
  * then the number.
  */
-function searchAddresses(string $q): array
+function searchAddresses(string $q, bool $prefixFallback = true): array
 {
     $p = parseAddressQuery($q);
     $where = null;
@@ -26,7 +26,10 @@ function searchAddresses(string $q): array
             }
         }
     }
-    // No street of that name (villages without streets: "č.p. 12, 78814 Lhota"): prefix match on the whole address.
+    // No street of that name (villages without streets: "č.p. 12, 78814 Lhota"): prefix match on the whole address (slow).
+    if ($where === null && !$prefixFallback) {
+        return [];
+    }
     $features = ruian(1, [
         'where' => $where ?? likeAnyCase('adresa', "$q%"), 'outFields' => 'adresa,cisloorientacni', 'outSR' => 4326,
         'returnGeometry' => 'true', 'resultRecordCount' => $p['town'] !== '' ? 200 : 20,

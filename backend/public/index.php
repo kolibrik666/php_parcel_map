@@ -16,13 +16,20 @@ $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $routes = [
     'GET /api/health' => fn(): array => ['status' => 'ok'],
 
-    // Autocomplete: cadastral areas by name, addresses by street and house number.
+    // Autocomplete: parcels by place + number, cadastral areas by name, addresses by street and house number.
     'GET /api/search' => function (): array {
         $q = trim((string) ($_GET['q'] ?? ''));
         if (strlen($q) < 2 || strlen($q) > 80 || !preg_match('/^[\p{L}\d .,\/-]+$/u', $q)) {
             throw new InvalidArgumentException('Neplatný dotaz');
         }
-        return ['ku' => findCadastralAreas($q), 'adresy' => strlen($q) < 3 ? [] : searchAddresses($q)];
+        // "Jilem u Sedletína 53/3": a place name followed by a parcel number.
+        $parcely = preg_match('~^(.*?\p{L}.*?)\s+((?:st\.?\s*)?\d{1,5}(?:/\d{1,4})?)$~iu', $q, $m) ? findParcels(trim($m[1]), $m[2]) : [];
+        return [
+            'parcely' => $parcely,
+            'ku' => $parcely ? [] : findCadastralAreas($q),
+            // With a parcel hit, skip the slow whole-address fallback ("Korunní 10" still finds the street).
+            'adresy' => strlen($q) < 3 ? [] : searchAddresses($q, prefixFallback: !$parcely),
+        ];
     },
 
     // ?ku=727164&cislo=1234/5 (also "st. 123")

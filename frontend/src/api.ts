@@ -6,6 +6,17 @@ export interface Ku {
   obec: string
 }
 
+export interface ParcelHit {
+  ku: Ku | null
+  cislo: string
+}
+
+export interface SearchResults {
+  parcely: ParcelHit[]
+  ku: Ku[]
+  adresy: Adresa[]
+}
+
 export interface Adresa {
   adresa: string
   lat: number
@@ -57,6 +68,6 @@ async function get<T>(path: string, params: Record<string, string | number>): Pr
   return data
 }
 
-export const search = (q: string) => get<{ ku: Ku[]; adresy: Adresa[] }>('search', { q })
+export const search = (q: string) => get<SearchResults>('search', { q })
 export const parcelByNumber = (ku: number, cislo: string) => get<Parcel>('parcel', { ku, cislo })
 export const parcelAt = (lat: number, lng: number) => get<Parcel>('parcel-at', { lat, lng })

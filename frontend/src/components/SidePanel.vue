@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { search, type Adresa, type Building, type Ku, type Parcel } from '../api'
+import { search, type Adresa, type Building, type Ku, type Parcel, type ParcelHit, type SearchResults } from '../api'
 import { texts } from '../texts'
 import Icon from './Icon.vue'
 import InfoTable, { type Row } from './InfoTable.vue'
@@ -15,7 +15,7 @@ const emit = defineEmits<{
 const q = ref('')
 const ku = ref<Ku | null>(null)
 const cislo = ref('')
-const results = ref<{ ku: Ku[]; adresy: Adresa[] } | null>(null)
+const results = ref<SearchResults | null>(null)
 const searching = ref(false)
 const searchError = ref('')
 const copied = ref(false)
@@ -47,6 +47,14 @@ function pickKu(k: Ku) {
   ku.value = k
   q.value = ''
   setTimeout(() => numberInput.value?.focus())
+}
+
+function pickParcel(p: ParcelHit) {
+  if (!p.ku) return
+  ku.value = p.ku
+  cislo.value = p.cislo
+  q.value = ''
+  emit('find', p.ku.kod, p.cislo)
 }
 
 function pickAddress(a: Adresa) {
@@ -139,7 +147,13 @@ const buildingRows = (b: Building): Row[] => [
         <p v-if="searching" class="note">{{ texts.searching }}</p>
         <p v-else-if="searchError" class="error" role="alert">{{ searchError }}</p>
         <div v-else-if="results" class="results">
-          <p v-if="!results.ku.length && !results.adresy.length" class="note">{{ texts.noResults }}</p>
+          <p v-if="!results.parcely.length && !results.ku.length && !results.adresy.length" class="note">{{ texts.noResults }}</p>
+          <template v-if="results.parcely.length">
+            <p class="group-title">{{ texts.groupParcels }}</p>
+            <button v-for="p in results.parcely" :key="`${p.ku?.kod}-${p.cislo}`" type="button" class="option" @click="pickParcel(p)">
+              {{ p.cislo }} <span>· {{ texts.ku }} {{ p.ku?.nazev }}, {{ p.ku?.obec }}</span>
+            </button>
+          </template>
           <template v-if="results.ku.length">
             <p class="group-title">{{ texts.groupKu }}</p>
             <button v-for="k in results.ku" :key="k.kod" type="button" class="option" @click="pickKu(k)">

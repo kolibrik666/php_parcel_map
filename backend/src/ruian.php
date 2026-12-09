@@ -108,16 +108,54 @@ function findCadastralAreas(string $q): array
     return array_values(cadastralAreas($codes));
 }
 
-/** Parcel by cadastral area code and number: "1234", "1234/5" or "st. 123" (building parcel). */
-function parcelByNumber(int $ku, string $cislo): array
+/** WHERE clause for a parcel number: "1234", "1234/5" or "st. 123" (building parcel). */
+function parcelNumberWhere(string $cislo): string
 {
     if (!preg_match('~^(st\.?\s*)?(\d{1,5})(?:/(\d{1,4}))?$~i', trim($cislo), $m)) {
         throw new InvalidArgumentException('Zadejte katastrální území a číslo parcely, např. 1234/5');
     }
-    return parcel(['where' => sprintf(
-        'katastralniuzemi=%d AND kmenovecislo=%d AND druhcislovanikod=%d AND poddelenicisla %s',
-        $ku, (int) $m[2], $m[1] !== '' ? 1 : 2, isset($m[3]) ? '=' . (int) $m[3] : 'IS NULL'
-    )]);
+    return sprintf(
+        'kmenovecislo=%d AND druhcislovanikod=%d AND poddelenicisla %s',
+        (int) $m[2], $m[1] !== '' ? 1 : 2, isset($m[3]) ? '=' . (int) $m[3] : 'IS NULL'
+    );
+}
+
+/** Parcel by cadastral area code and number. */
+function parcelByNumber(int $ku, string $cislo): array
+{
+    return parcel(['where' => "katastralniuzemi=$ku AND " . parcelNumberWhere($cislo)]);
+}
+
+/**
+ * Parcels with number $cislo in cadastral areas or municipalities whose name starts with $place
+ * ("Jilem u Sedletína 53/3", "Praha 1361/4"), up to six. @return array<array{ku: array, cislo: string}>
+ */
+function findParcels(string $place, string $cislo): array
+{
+    $kuCodes = array_column(array_column(ruian(7, [
+        'where' => likeAnyCase('nazev', "$place%"), 'outFields' => 'kod', 'returnGeometry' => 'false', 'resultRecordCount' => 50,
+    ]), 'attributes'), 'kod');
+    $obce = array_keys(names(12, array_column(array_column(ruian(12, [
+        'where' => likeAnyCase('nazev', "$place%"), 'outFields' => 'kod', 'returnGeometry' => 'false', 'resultRecordCount' => 10,
+    ]), 'attributes'), 'kod')));
+    if ($obce) {
+        $kuCodes = array_merge($kuCodes, array_column(array_column(ruian(7, [
+            'where' => 'obec IN (' . implode(',', $obce) . ')', 'outFields' => 'kod', 'returnGeometry' => 'false', 'resultRecordCount' => 200,
+        ]), 'attributes'), 'kod'));
+    }
+    $kuCodes = array_unique(array_map('intval', $kuCodes));
+    if (!$kuCodes) {
+        return [];
+    }
+    $found = array_column(ruian(5, [
+        'where' => 'katastralniuzemi IN (' . implode(',', $kuCodes) . ') AND ' . parcelNumberWhere($cislo),
+        'outFields' => 'katastralniuzemi,cisloparcely,druhcislovanikod', 'returnGeometry' => 'false', 'resultRecordCount' => 6,
+    ]), 'attributes');
+    $kus = cadastralAreas(array_column($found, 'katastralniuzemi'));
+    return array_map(fn($a) => [
+        'ku' => $kus[$a['katastralniuzemi']] ?? null,
+        'cislo' => ((int) $a['druhcislovanikod'] === 1 ? 'st. ' : '') . $a['cisloparcely'],
+    ], $found);
 }
 
 /** Parcel under a WGS84 point. */
