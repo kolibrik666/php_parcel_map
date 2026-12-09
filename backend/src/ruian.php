@@ -5,7 +5,10 @@ declare(strict_types=1);
 // Throws RuntimeException when ČÚZK fails, OutOfBoundsException when a parcel does not exist.
 
 const RUIAN = 'https://ags.cuzk.cz/arcgis/rest/services/RUIAN/MapServer';
-const PARCEL_FIELDS = 'id,cisloparcely,druhcislovanikod,vymeraparcely,druhpozemkukod,zpusobyvyuzitipozemku,katastralniuzemi';
+const PARCEL_FIELDS = 'id,cisloparcely,druhcislovanikod,vymeraparcely,druhpozemkukod,zpusobyvyuzitipozemku,katastralniuzemi,zdroj,platiod';
+const BUILDING_FIELDS = 'kod,cisladomovni,typstavebnihoobjektukod,zpusobvyuzitikod,castobce,momc,dokonceni,druhkonstrukcekod,'
+    . 'obestavenyprostor,pocetbytu,pocetpodlazi,podlahovaplocha,pripojenikanalizacekod,pripojeniplynkod,pripojenivodovodkod,'
+    . 'vybavenivytahemkod,zastavenaplocha,zpusobvytapenikod';
 
 function fetchJson(string $url): array
 {
@@ -42,15 +45,15 @@ function likeAnyCase(string $field, string $pattern): string
     return implode(' OR ', array_map(fn($p) => "$field LIKE '$p'", array_unique([$pattern, capitalizeFirst($pattern)])));
 }
 
-// Code → name tables (druh pozemku, způsob využití) from the parcel layer's metadata, cached on disk.
-function domains(): array
+// Code → name tables of a layer (druh pozemku, typ stavby, …) from its metadata, cached on disk.
+function domains(int $layer): array
 {
-    $file = sys_get_temp_dir() . '/parcel_map_domains.json';
+    $file = sys_get_temp_dir() . "/parcel_map_domains_$layer.json";
     if (is_file($file)) {
         return json_decode((string) file_get_contents($file), true);
     }
     $out = [];
-    foreach (fetchJson(RUIAN . '/5?f=json')['fields'] as $field) {
+    foreach (fetchJson(RUIAN . "/$layer?f=json")['fields'] as $field) {
         foreach ($field['domain']['codedValues'] ?? [] as $cv) {
             $out[$field['name']][$cv['code']] = $cv['name'];
         }
@@ -59,22 +62,38 @@ function domains(): array
     return $out;
 }
 
-/** @param int[] $codes  @return array<int, array{kod:int, nazev:string, obec:string}> keyed by code */
+/** Names of features by code (municipalities, streets, …). @param int[] $codes  @return array<int, string> */
+function names(int $layer, array $codes): array
+{
+    $codes = array_values(array_unique(array_filter($codes)));
+    if (!$codes) {
+        return [];
+    }
+    $out = [];
+    foreach (ruian($layer, ['where' => 'kod IN (' . implode(',', $codes) . ')', 'outFields' => 'kod,nazev', 'returnGeometry' => 'false']) as $f) {
+        $out[$f['attributes']['kod']] = $f['attributes']['nazev'];
+    }
+    return $out;
+}
+
+/** Epoch milliseconds from ArcGIS → "4. 6. 2007", read in Prague time (some dates are stored as local midnight). */
+function czechDate(int|float|null $ms): ?string
+{
+    return $ms === null ? null : (new DateTime('@' . intdiv((int) $ms, 1000)))->setTimezone(new DateTimeZone('Europe/Prague'))->format('j. n. Y');
+}
+
+/** @param int[] $codes  @return array<int, array{kod:int, nazev:string, obec:string, obecKod:int}> keyed by code */
 function cadastralAreas(array $codes): array
 {
     if (!$codes) {
         return [];
     }
     $kus = ruian(7, ['where' => 'kod IN (' . implode(',', $codes) . ')', 'outFields' => 'kod,nazev,obec', 'returnGeometry' => 'false']);
-    $obecCodes = array_unique(array_map(fn($f) => (int) $f['attributes']['obec'], $kus));
-    $obce = [];
-    foreach (ruian(12, ['where' => 'kod IN (' . implode(',', $obecCodes) . ')', 'outFields' => 'kod,nazev', 'returnGeometry' => 'false']) as $f) {
-        $obce[$f['attributes']['kod']] = $f['attributes']['nazev'];
-    }
+    $obce = names(12, array_map(fn($f) => (int) $f['attributes']['obec'], $kus));
     $out = [];
     foreach ($kus as $f) {
         $a = $f['attributes'];
-        $out[$a['kod']] = ['kod' => $a['kod'], 'nazev' => $a['nazev'], 'obec' => $obce[$a['obec']] ?? ''];
+        $out[$a['kod']] = ['kod' => $a['kod'], 'nazev' => $a['nazev'], 'obec' => $obce[$a['obec']] ?? '', 'obecKod' => $a['obec']];
     }
     return $out;
 }
@@ -107,7 +126,7 @@ function parcelAt(float $lat, float $lng): array
     return parcel(['geometry' => "$lng,$lat", 'geometryType' => 'esriGeometryPoint', 'inSR' => 4326, 'spatialRel' => 'esriSpatialRelIntersects']);
 }
 
-/** One parcel matching the query $params, with names for its codes and its outline as [lat, lng] rings. */
+/** One parcel matching the query $params, with names for its codes, its buildings and its outline as [lat, lng] rings. */
 function parcel(array $params): array
 {
     $features = ruian(5, $params + ['outFields' => PARCEL_FIELDS, 'outSR' => 4326, 'returnGeometry' => 'true']);
@@ -115,15 +134,65 @@ function parcel(array $params): array
         throw new OutOfBoundsException('Parcela nenalezena');
     }
     $a = $features[0]['attributes'];
-    $d = domains();
+    $d = domains(5);
     return [
         'id' => (int) $a['id'],
         'cislo' => ((int) $a['druhcislovanikod'] === 1 ? 'st. ' : '') . $a['cisloparcely'],
         'ku' => cadastralAreas([(int) $a['katastralniuzemi']])[$a['katastralniuzemi']] ?? null,
         'vymera' => $a['vymeraparcely'],
+        'druhCislovani' => $d['druhcislovanikod'][$a['druhcislovanikod']] ?? null,
         'druh' => $d['druhpozemkukod'][$a['druhpozemkukod']] ?? null,
         'vyuziti' => $d['zpusobyvyuzitipozemku'][$a['zpusobyvyuzitipozemku']] ?? null,
+        'mapa' => $d['zdroj'][$a['zdroj']] ?? null,
+        'platiOd' => czechDate($a['platiod']),
+        'stavby' => buildings((int) $a['id']),
         // Leaflet wants [lat, lng]; ArcGIS gives [x=lng, y=lat].
         'rings' => array_map(fn($ring) => array_map(fn($p) => [$p[1], $p[0]], $ring), $features[0]['geometry']['rings'] ?? []),
     ];
+}
+
+/** Buildings whose identification parcel is $parcelId, with their addresses and technical data (null when unknown). */
+function buildings(int $parcelId): array
+{
+    $found = array_column(ruian(3, ['where' => "identifikacniparcela=$parcelId", 'outFields' => BUILDING_FIELDS, 'returnGeometry' => 'false']), 'attributes');
+    if (!$found) {
+        return [];
+    }
+    $addresses = array_column(ruian(1, [
+        'where' => 'stavebniobjekt IN (' . implode(',', array_column($found, 'kod')) . ')',
+        'outFields' => 'adresa,ulice,stavebniobjekt', 'returnGeometry' => 'false',
+    ]), 'attributes');
+    $streets = names(4, array_column($addresses, 'ulice'));
+    $parts = names(11, array_column($found, 'castobce'));
+    $districts = names(8, array_column($found, 'momc'));
+    $d = domains(3);
+    $code = fn(string $field, $value) => $value === null ? null : ($d[$field][$value] ?? null);
+
+    return array_map(function (array $b) use ($addresses, $streets, $parts, $districts, $code) {
+        $own = array_filter($addresses, fn($a) => $a['stavebniobjekt'] === $b['kod']);
+        $prefix = [1 => 'č. p. ', 2 => 'č. ev. '][$b['typstavebnihoobjektukod']] ?? null;
+        return [
+            'kod' => $b['kod'],
+            'typ' => $code('typstavebnihoobjektukod', $b['typstavebnihoobjektukod']),
+            'cislo' => $prefix !== null && $b['cisladomovni'] ? $prefix . $b['cisladomovni'] : null,
+            'castObce' => $b['castobce'] ? ['kod' => $b['castobce'], 'nazev' => $parts[$b['castobce']] ?? ''] : null,
+            'mestskaCast' => $districts[$b['momc']] ?? null,
+            'vyuziti' => $code('zpusobvyuzitikod', $b['zpusobvyuzitikod']),
+            'ulice' => array_values(array_unique(array_filter(array_map(fn($a) => $streets[$a['ulice']] ?? null, $own)))),
+            // "Mahlerovy sady 2699/1, Žižkov, 13000 Praha 3" → "Mahlerovy sady 2699/1"
+            'adresy' => array_values(array_map(fn($a) => explode(',', $a['adresa'], 2)[0], $own)),
+            'dokonceni' => czechDate($b['dokonceni']),
+            'konstrukce' => $code('druhkonstrukcekod', $b['druhkonstrukcekod']),
+            'podlazi' => $b['pocetpodlazi'],
+            'byty' => $b['pocetbytu'],
+            'zastavenaPlocha' => $b['zastavenaplocha'],
+            'podlahovaPlocha' => $b['podlahovaplocha'],
+            'obestavenyProstor' => $b['obestavenyprostor'],
+            'vodovod' => $code('pripojenivodovodkod', $b['pripojenivodovodkod']),
+            'kanalizace' => $code('pripojenikanalizacekod', $b['pripojenikanalizacekod']),
+            'plyn' => $code('pripojeniplynkod', $b['pripojeniplynkod']),
+            'vytapeni' => $code('zpusobvytapenikod', $b['zpusobvytapenikod']),
+            'vytah' => $code('vybavenivytahemkod', $b['vybavenivytahemkod']),
+        ];
+    }, $found);
 }

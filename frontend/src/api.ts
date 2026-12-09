@@ -12,13 +12,40 @@ export interface Adresa {
   lng: number
 }
 
+export interface Building {
+  kod: number
+  typ: string | null
+  cislo: string | null
+  castObce: { kod: number; nazev: string } | null
+  mestskaCast: string | null
+  vyuziti: string | null
+  ulice: string[]
+  adresy: string[]
+  dokonceni: string | null
+  konstrukce: string | null
+  podlazi: number | null
+  byty: number | null
+  zastavenaPlocha: number | null
+  podlahovaPlocha: number | null
+  obestavenyProstor: number | null
+  vodovod: string | null
+  kanalizace: string | null
+  plyn: string | null
+  vytapeni: string | null
+  vytah: string | null
+}
+
 export interface Parcel {
   id: number
   cislo: string
-  ku: Ku | null
+  ku: (Ku & { obecKod: number }) | null
   vymera: number
+  druhCislovani: string | null
   druh: string | null
   vyuziti: string | null
+  mapa: string | null
+  platiOd: string | null
+  stavby: Building[]
   rings: [number, number][][]
 }
 

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import { search, type Adresa, type Ku, type Parcel } from '../api'
+import { computed, ref, watch } from 'vue'
+import { search, type Adresa, type Building, type Ku, type Parcel } from '../api'
 import { texts } from '../texts'
 import Icon from './Icon.vue'
+import InfoTable, { type Row } from './InfoTable.vue'
 
 const props = defineProps<{ parcel: Parcel | null; loading: boolean; error: string }>()
 const emit = defineEmits<{
@@ -70,7 +71,46 @@ async function copyLink() {
   copied.value = true
 }
 
-const area = (m2: number) => `${m2.toLocaleString('cs-CZ')} m²`
+const withCode = (name: string | undefined, code: number | undefined) => (name ? `${name} [${code}]` : null)
+
+const parcelRows = computed<Row[]>(() => {
+  const p = props.parcel
+  if (!p) return []
+  return [
+    [texts.parcelNumber, p.cislo],
+    [texts.municipality, withCode(p.ku?.obec, p.ku?.obecKod)],
+    [texts.cadastralArea, withCode(p.ku?.nazev, p.ku?.kod)],
+    [texts.area, p.vymera],
+    [texts.numbering, p.druhCislovani],
+    [texts.landType, p.druh],
+    [texts.landUse, p.vyuziti],
+    [texts.mapSheet, p.mapa],
+    [texts.validFrom, p.platiOd],
+  ]
+})
+
+const buildingRows = (b: Building): Row[] => [
+  [texts.buildingType, b.typ],
+  [texts.houseNumber, b.cislo],
+  [texts.partOfMunicipality, withCode(b.castObce?.nazev, b.castObce?.kod)],
+  [texts.district, b.mestskaCast],
+  [texts.buildingUse, b.vyuziti],
+  [texts.standsOn, props.parcel && `p. č. ${props.parcel.cislo}`],
+  [texts.streets, b.ulice.join(', ')],
+  [texts.addresses, b.adresy.join(', ')],
+  [texts.completed, b.dokonceni],
+  [texts.construction, b.konstrukce],
+  [texts.floors, b.podlazi],
+  [texts.flats, b.byty],
+  [texts.builtArea, b.zastavenaPlocha],
+  [texts.floorArea, b.podlahovaPlocha],
+  [texts.volume, b.obestavenyProstor],
+  [texts.water, b.vodovod],
+  [texts.sewer, b.kanalizace],
+  [texts.gas, b.plyn],
+  [texts.heating, b.vytapeni],
+  [texts.lift, b.vytah],
+]
 </script>
 
 <template>
@@ -140,19 +180,13 @@ const area = (m2: number) => `${m2.toLocaleString('cs-CZ')} m²`
       <p v-if="loading" class="note">{{ texts.loading }}</p>
       <template v-else-if="parcel">
         <div class="detail-head">
-          <div>
-            <p v-if="parcel.ku" class="note">{{ texts.ku }} {{ parcel.ku.nazev }} · {{ parcel.ku.obec }}</p>
-            <h2>{{ texts.parcel }} {{ parcel.cislo }}</h2>
-          </div>
+          <h2>{{ texts.parcel }} {{ parcel.cislo }}<span v-if="parcel.ku"> · {{ parcel.ku.nazev }}</span></h2>
           <button class="icon-btn" type="button" :aria-label="texts.closeDetail" @click="emit('close')">
             <Icon name="close" />
           </button>
         </div>
-        <dl>
-          <div><dt>{{ texts.area }}</dt><dd>{{ area(parcel.vymera) }}</dd></div>
-          <div v-if="parcel.druh"><dt>{{ texts.landType }}</dt><dd>{{ parcel.druh }}</dd></div>
-          <div v-if="parcel.vyuziti"><dt>{{ texts.landUse }}</dt><dd>{{ parcel.vyuziti }}</dd></div>
-        </dl>
+        <InfoTable :title="texts.parcelInfo" :rows="parcelRows" />
+        <p class="note">{{ texts.ownersNote }}</p>
         <div class="actions">
           <a
             class="primary"
@@ -164,6 +198,7 @@ const area = (m2: number) => `${m2.toLocaleString('cs-CZ')} m²`
           </a>
           <button class="secondary" type="button" @click="copyLink">{{ copied ? texts.copied : texts.copyLink }}</button>
         </div>
+        <InfoTable v-for="b in parcel.stavby" :key="b.kod" :title="texts.building" :rows="buildingRows(b)" />
       </template>
       <p v-else class="note">{{ texts.emptyState }}</p>
     </section>
@@ -174,8 +209,8 @@ const area = (m2: number) => `${m2.toLocaleString('cs-CZ')} m²`
 
 <style scoped>
 .panel {
-  flex: 1 1 360px;
-  max-width: 400px;
+  flex: 1 1 380px;
+  max-width: 440px;
   height: 100%;
   overflow-y: auto;
   box-sizing: border-box;
@@ -379,14 +414,18 @@ h1 {
 .detail-head {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
 }
 h2 {
-  margin: 4px 0 0;
-  font-size: 28px;
+  margin: 0;
+  font-size: 20px;
   font-weight: 700;
-  line-height: 1.15;
+  line-height: 1.25;
+}
+h2 span {
+  font-weight: 500;
+  color: var(--muted);
 }
 .icon-btn {
   width: 44px;
@@ -400,32 +439,14 @@ h2 {
   color: var(--ink);
   cursor: pointer;
 }
-dl {
-  margin: 0;
-  font-size: 15px;
-}
-dl div {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 11px 0;
-  border-top: 1px solid var(--line);
-}
-dl div:last-child {
-  border-bottom: 1px solid var(--line);
-}
-dt {
-  color: var(--muted);
-}
-dd {
-  margin: 0;
-  font-weight: 600;
-  text-align: right;
-}
 .actions {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 8px;
+}
+.actions > * {
+  flex: 1 1 160px;
+  font-size: 14px;
 }
 .credits {
   margin: auto 0 0;
