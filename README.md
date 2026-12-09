@@ -1,0 +1,64 @@
+# Mapa parcel
+
+Katastrálna mapa Českej republiky: nájde parcelu podľa adresy alebo podľa katastrálneho územia a čísla a ukáže jej výmeru, druh pozemku a spôsob využitia. Dáta berie naživo z otvorených služieb ČÚZK, nič neukladá.
+
+- `backend/`: čisté PHP bez frameworku a bez Composeru, JSON API pod `/api`.
+- `frontend/`: Vue 3 + TypeScript + Vite, mapa v Leaflete.
+
+## Požiadavky
+
+- **PHP 8.4** s rozšírením `openssl` (volania na ČÚZK idú cez HTTPS). Na Windowse: `winget install PHP.PHP.8.4` a v `php.ini` zapnúť `extension=openssl`. Či je zapnuté, overíš príkazom `php -m`.
+- **Node.js** 20.19+ alebo 22.12+ (vyžaduje to Vite).
+- Prístup na internet: mapové dlaždice (OpenStreetMap, ČÚZK) aj údaje o parcelách sa načítavajú naživo.
+
+## Spustenie pre vývoj
+
+Potrebuješ dva terminály.
+
+**1. Backend** (z koreňa repozitára, port 8000):
+
+```
+php -S localhost:8000 -t backend/public backend/public/index.php
+```
+
+Kontrola: http://localhost:8000/api/health vráti `{"status":"ok"}`.
+
+**2. Frontend** (z priečinka `frontend/`):
+
+```
+npm install
+npm run dev
+```
+
+Otvor http://localhost:5173. Vite presmeruje volania `/api/*` na PHP server na porte 8000, takže backend musí bežať.
+
+Parcelu otvoríš aj priamo odkazom, napríklad http://localhost:5173/?ku=727164&parcela=4079/1.
+
+## Produkčný build
+
+```
+cd frontend
+npm run build
+```
+
+Príkaz najprv skontroluje typy (`vue-tsc`) a potom uloží statické súbory do `frontend/dist`. Na serveri musia statické súbory a `/api` bežať na rovnakej doméne: webový server servíruje `frontend/dist` a požiadavky na `/api/*` posiela do `backend/public/index.php`.
+
+## API
+
+| Endpoint | Čo vráti |
+|---|---|
+| `GET /api/health` | stav servera |
+| `GET /api/search?q=vinoh` | katastrálne územia a adresy začínajúce na zadaný text |
+| `GET /api/parcel?ku=727164&cislo=4079/1` | parcelu podľa kódu územia a čísla (aj `st. 305`) |
+| `GET /api/parcel-at?lat=50.0755&lng=14.4378` | parcelu pod bodom |
+| `GET /api/parcels?bbox=minLon,minLat,maxLon,maxLat` | parcely v malom výreze mapy ako GeoJSON |
+
+Chybný vstup vráti 400 a výpadok služby ČÚZK 502, v oboch prípadoch s JSON `{"error": "…"}`.
+
+## Časté problémy
+
+- **Každé volanie API vráti 502:** PHP nemá zapnuté `openssl`, alebo ČÚZK práve neodpovedá. Po úprave `php.ini` server reštartuj.
+- **Hľadanie alebo detail parcely vo frontende nefunguje:** nebeží backend na porte 8000.
+- **Katastrálne hranice v mape nevidno:** ČÚZK ich posiela až pri veľkom priblížení, zhruba na úroveň ulíc. Mapa vtedy ukáže nápovedu „Přibližte mapu pro zobrazení parcel“.
+
+Viac o návrhu a rozhodnutiach je v [docs/homepage.md](docs/homepage.md).
