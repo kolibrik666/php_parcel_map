@@ -57,7 +57,7 @@ Test parsovania adries: `php -d zend.assertions=1 backend/tests/address_test.php
 
 Chybný vstup vráti 400, neexistujúca parcela 404 a výpadok služby ČÚZK 502, vo všetkých prípadoch s JSON `{"error": "…"}`.
 
-## Časté problémy
+## Možné problémy
 
 - **Každé volanie API vráti 502:** PHP nemá zapnuté `openssl`, alebo ČÚZK práve neodpovedá. Po úprave `php.ini` server reštartuj.
 - **Hľadanie alebo detail parcely vo frontende nefunguje:** nebeží backend na porte 8000.
