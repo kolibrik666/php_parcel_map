@@ -7,3 +7,4 @@
 .plugin-config/
 .claude-dev-helper/
 .*project-structure.md
+.claude/
