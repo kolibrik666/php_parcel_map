@@ -1,4 +1,26 @@
+:root {
+  --ink: #14211c;
+  --muted: #4a5a53;
+  --accent: #17604a;
+  --accent-dark: #0f4a38;
+  --accent-soft: #e2f0ea;
+  --line: #e6ece9;
+  --line-strong: #d9e2dd;
+  --line-input: #a9b8b1;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 6px 20px rgba(0, 0, 0, 0.2);
+  color: var(--ink);
+  font-family: 'Public Sans', system-ui, sans-serif;
+}
+
 body {
   margin: 0;
-  font-family: system-ui, sans-serif;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.leaflet-container {
+  font-family: inherit;
 }

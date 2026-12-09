@@ -1,0 +1,245 @@
+<script setup lang="ts">
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { Parcel } from '../api'
+import { texts } from '../texts'
+import Icon from './Icon.vue'
+
+const props = defineProps<{ parcel: Parcel | null }>()
+const emit = defineEmits<{ pick: [lat: number, lng: number] }>()
+
+const CZ: L.LatLngBoundsExpression = [[48.55, 12.09], [51.06, 18.86]]
+const KN_MIN_ZOOM = 17 // ČÚZK serves the cadastral WMS only at 1:5000 and closer
+const HIGHLIGHT = '#ffd60a'
+
+const el = ref<HTMLElement>()
+const aerial = ref(false)
+const kn = ref(true)
+const zoom = ref(0)
+const message = ref('')
+
+const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxNativeZoom: 19,
+  maxZoom: 20,
+  attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+})
+const orto = L.tileLayer('https://ags.cuzk.cz/arcgis1/rest/services/ORTOFOTO_WM/MapServer/tile/{z}/{y}/{x}', {
+  maxZoom: 20,
+  attribution: 'Ortofoto © ČÚZK',
+})
+const knLayer = L.tileLayer.wms('https://services.cuzk.cz/wms/wms.asp', {
+  layers: 'KN',
+  format: 'image/png',
+  transparent: true,
+  minZoom: KN_MIN_ZOOM,
+  maxZoom: 20,
+  attribution: 'Katastrální mapa © ČÚZK',
+})
+const highlight = L.featureGroup()
+let map: L.Map
+let me: L.CircleMarker | undefined
+
+onMounted(() => {
+  map = L.map(el.value!, { zoomControl: false, maxZoom: 20 }).fitBounds(CZ)
+  map.attributionControl.setPrefix(false)
+  osm.addTo(map)
+  knLayer.addTo(map)
+  highlight.addTo(map)
+  L.control.scale({ imperial: false }).addTo(map)
+  zoom.value = map.getZoom()
+  map.on('zoomend', () => (zoom.value = map.getZoom()))
+  // Far out a click would pick a random field: zoom in to the spot first.
+  map.on('click', (e) => (map.getZoom() < 16 ? map.setView(e.latlng, KN_MIN_ZOOM) : emit('pick', e.latlng.lat, e.latlng.lng)))
+  map.on('locationfound', (e) => {
+    me?.remove()
+    me = L.circleMarker(e.latlng, { radius: 8, color: '#ffffff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1 }).addTo(map)
+    message.value = ''
+  })
+  map.on('locationerror', () => (message.value = texts.locationError))
+})
+onBeforeUnmount(() => map.remove())
+
+watch(
+  () => props.parcel,
+  (p) => {
+    highlight.clearLayers()
+    if (!p) return
+    L.polygon(p.rings, { color: '#1b1b1b', weight: 7, opacity: 0.5, fill: false, interactive: false }).addTo(highlight)
+    const poly = L.polygon(p.rings, { color: HIGHLIGHT, weight: 4, fillColor: HIGHLIGHT, fillOpacity: 0.3, interactive: false }).addTo(highlight)
+    map.fitBounds(poly.getBounds(), { padding: [60, 60], maxZoom: 19 })
+  },
+)
+
+const wholeCountry = () => map.fitBounds(CZ)
+const locate = () => map.locate({ setView: true, maxZoom: 18 })
+const zoomBy = (delta: number) => map.setZoom(map.getZoom() + delta)
+
+function toggleBase() {
+  aerial.value = !aerial.value
+  ;(aerial.value ? osm : orto).remove()
+  ;(aerial.value ? orto : osm).addTo(map).bringToBack()
+}
+
+function toggleKn() {
+  kn.value = !kn.value
+  if (kn.value) knLayer.addTo(map)
+  else knLayer.remove()
+}
+</script>
+
+<template>
+  <div class="map-wrap">
+    <div ref="el" class="map" :aria-label="texts.appName" role="region" />
+
+    <p v-if="message || (kn && zoom < KN_MIN_ZOOM)" class="hint" role="status">
+      {{ message || texts.zoomHint }}
+    </p>
+
+    <div class="controls">
+      <div class="group">
+        <button class="ctl" type="button" @click="toggleBase">
+          <Icon name="layers" /><span>{{ aerial ? texts.map : texts.aerial }}</span>
+        </button>
+        <button class="ctl" type="button" :aria-pressed="kn" :class="{ on: kn }" @click="toggleKn">
+          <Icon name="grid" /><span>{{ texts.cadastre }}</span>
+        </button>
+      </div>
+      <div class="group">
+        <button class="ctl" type="button" :aria-label="texts.wholeCountry" @click="wholeCountry">
+          <Icon name="country" /><span>{{ texts.wholeCountry }}</span>
+        </button>
+        <button class="ctl" type="button" :aria-label="texts.myLocation" @click="locate">
+          <Icon name="locate" /><span>{{ texts.myLocation }}</span>
+        </button>
+      </div>
+      <div class="group zoom">
+        <button class="ctl" type="button" :aria-label="texts.zoomOut" :title="texts.zoomOut" @click="zoomBy(-1)">
+          <Icon name="minus" />
+        </button>
+        <button class="ctl" type="button" :aria-label="texts.zoomIn" :title="texts.zoomIn" @click="zoomBy(1)">
+          <Icon name="plus" />
+        </button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.map-wrap {
+  position: relative;
+  flex: 999 1 560px;
+  min-width: 0;
+  height: 100%;
+}
+.map {
+  position: absolute;
+  inset: 0;
+  font: inherit;
+}
+.hint {
+  position: absolute;
+  z-index: 1000;
+  top: 20px;
+  left: 20px;
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: var(--shadow);
+}
+.controls {
+  position: absolute;
+  z-index: 1000;
+  right: 20px;
+  bottom: 32px;
+  width: 168px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.group {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: var(--shadow);
+}
+.group.zoom {
+  flex-direction: row;
+}
+.ctl {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.ctl + .ctl {
+  border-top: 1px solid var(--line);
+}
+.zoom .ctl {
+  flex: 1;
+  justify-content: center;
+  padding: 0;
+}
+.zoom .ctl + .ctl {
+  border-top: 0;
+  border-left: 1px solid var(--line);
+}
+.ctl:hover {
+  background: var(--accent-soft);
+}
+.ctl:active {
+  background: #d6e9e0;
+}
+.ctl.on {
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+}
+
+/* Phone: icon-only buttons in a column under the search bar. */
+@media (max-width: 767px) {
+  .map-wrap {
+    position: absolute;
+    inset: 0;
+  }
+  .controls {
+    top: 164px;
+    right: 12px;
+    bottom: auto;
+    width: 44px;
+  }
+  .ctl {
+    justify-content: center;
+    padding: 0;
+  }
+  .ctl span {
+    display: none;
+  }
+  .group.zoom {
+    flex-direction: column;
+  }
+  .zoom .ctl + .ctl {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .hint {
+    top: 164px;
+    left: 12px;
+    right: 68px;
+  }
+}
+</style>
