@@ -358,6 +358,7 @@ h1 {
 }
 .primary {
   height: 44px;
+  text-align: center;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -441,12 +442,8 @@ h2 span {
 }
 .actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 8px;
-}
-.actions > * {
-  flex: 1 1 160px;
-  font-size: 14px;
 }
 .credits {
   margin: auto 0 0;
