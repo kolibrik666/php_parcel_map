@@ -57,6 +57,8 @@ export interface Parcel {
   mapa: string | null
   platiOd: string | null
   stavby: Building[]
+  /** Protected areas the parcel touches: key from texts.protectionLayers => names. */
+  ochrana: Record<string, string[]>
   rings: [number, number][][]
 }
 

@@ -1,7 +1,8 @@
 <?php
 declare(strict_types=1);
 
-// Open RÚIAN data from ČÚZK (ArcGIS REST). Layers: 1 address point, 4 street, 5 parcel, 7 cadastral area, 12 municipality.
+// Open RÚIAN data from ČÚZK (ArcGIS REST). Layers: 1 address point, 4 street, 5 parcel, 7 cadastral area, 12 municipality,
+// 30–67 nature protection (PROTECTION_LAYERS).
 // Throws RuntimeException when ČÚZK fails, OutOfBoundsException when a parcel does not exist.
 
 const RUIAN = 'https://ags.cuzk.cz/arcgis/rest/services/RUIAN/MapServer';
@@ -10,9 +11,13 @@ const BUILDING_FIELDS = 'kod,cisladomovni,typstavebnihoobjektukod,zpusobvyuzitik
     . 'obestavenyprostor,pocetbytu,pocetpodlazi,podlahovaplocha,pripojenikanalizacekod,pripojeniplynkod,pripojenivodovodkod,'
     . 'vybavenivytahemkod,zastavenaplocha,zpusobvytapenikod';
 
-function fetchJson(string $url): array
+function fetchJson(string $url, ?string $post = null): array
 {
-    $ctx = stream_context_create(['http' => ['timeout' => 15, 'header' => "User-Agent: parcel-map\r\n"]]);
+    $http = ['timeout' => 15, 'header' => "User-Agent: parcel-map\r\n"];
+    if ($post !== null) { // a parcel outline can be longer than a URL may be
+        $http = ['method' => 'POST', 'content' => $post, 'header' => $http['header'] . "Content-Type: application/x-www-form-urlencoded\r\n"] + $http;
+    }
+    $ctx = stream_context_create(['http' => $http]);
     $body = @file_get_contents($url, false, $ctx);
     $data = $body === false ? null : json_decode($body, true);
     if (!is_array($data) || isset($data['error'])) {
@@ -184,6 +189,7 @@ function parcel(array $params): array
         'mapa' => $d['zdroj'][$a['zdroj']] ?? null,
         'platiOd' => czechDate($a['platiod']),
         'stavby' => buildings((int) $a['id']),
+        'ochrana' => protectedAreas($features[0]['geometry']['rings'] ?? []),
         // Leaflet wants [lat, lng]; ArcGIS gives [x=lng, y=lat].
         'rings' => array_map(fn($ring) => array_map(fn($p) => [$p[1], $p[0]], $ring), $features[0]['geometry']['rings'] ?? []),
     ];
@@ -233,4 +239,58 @@ function buildings(int $parcelId): array
             'vytah' => $code('vybavenivytahemkod', $b['vybavenivytahemkod']),
         ];
     }, $found);
+}
+
+// RÚIAN nature protection layers (AOPK data), keyed for the frontend's labels, in display order.
+const PROTECTION_LAYERS = [
+    30 => 'narodniPark', 34 => 'zonaNarodnihoParku', 38 => 'klidoveUzemi', 32 => 'ochrannePasmoNarodnihoParku',
+    40 => 'chko', 42 => 'zonaChko',
+    44 => 'narodniPrirodniRezervace', 46 => 'ochrannePasmoNarodniPrirodniRezervace',
+    48 => 'narodniPrirodniPamatka', 50 => 'ochrannePasmoNarodniPrirodniPamatky',
+    52 => 'prirodniRezervace', 54 => 'ochrannePasmoPrirodniRezervace',
+    56 => 'prirodniPamatka', 58 => 'ochrannePasmoPrirodniPamatky',
+    60 => 'evropskyVyznamnaLokalita', 62 => 'ptaciOblast',
+    63 => 'pamatnyStrom', 65 => 'ochrannePasmoPamatnehoStromu', 67 => 'smluvneChraneneUzemi',
+];
+// Zone subtype codes carry no names in the service; the order follows § 17 and § 18 of Act 114/1992 Sb.
+const PROTECTION_ZONES = [
+    8 => 'přírodní', 9 => 'přírodě blízká', 10 => 'soustředěné péče', 11 => 'kulturní krajiny',
+    12 => 'I. zóna', 13 => 'II. zóna', 14 => 'III. zóna', 15 => 'IV. zóna',
+];
+
+/**
+ * Protected areas, zones and memorial trees the parcel outline touches, as layer key => names.
+ * @param array $rings ArcGIS rings in EPSG:4326 ([lng, lat] points)
+ */
+function protectedAreas(array $rings): array
+{
+    $points = array_merge([], ...$rings);
+    if (!$points) {
+        return [];
+    }
+    $lng = array_column($points, 0);
+    $lat = array_column($points, 1);
+    $results = fetchJson(RUIAN . '/identify', http_build_query([
+        'geometry' => json_encode(['rings' => $rings]), 'geometryType' => 'esriGeometryPolygon', 'sr' => 4326,
+        'layers' => 'all:' . implode(',', array_keys(PROTECTION_LAYERS)), 'tolerance' => 0,
+        'mapExtent' => implode(',', [min($lng), min($lat), max($lng), max($lat)]), 'imageDisplay' => '400,400,96',
+        'returnGeometry' => 'false', 'f' => 'json',
+    ]))['results'] ?? [];
+    $found = [];
+    foreach ($results as $r) {
+        $a = $r['attributes']; // identify returns attributes under their aliases
+        $name = in_array($r['layerId'], [34, 42], true)
+            ? PROTECTION_ZONES[(int) $a['Subtyp účelového prvku']] ?? null
+            : $a['Název účelového prvku'] ?? null;
+        if (isset(PROTECTION_LAYERS[$r['layerId']]) && $name !== null && $name !== 'Null') {
+            $found[$r['layerId']][$name] = true;
+        }
+    }
+    $out = [];
+    foreach (PROTECTION_LAYERS as $layer => $key) {
+        if (isset($found[$layer])) {
+            $out[$key] = array_keys($found[$layer]);
+        }
+    }
+    return $out;
 }

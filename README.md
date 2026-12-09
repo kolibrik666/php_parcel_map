@@ -1,6 +1,6 @@
 # Mapa parcel
 
-Katastrálna mapa Českej republiky: nájde parcelu podľa adresy alebo podľa katastrálneho územia a čísla a ukáže jej výmeru, druh pozemku a spôsob využitia. Dáta berie naživo z otvorených služieb ČÚZK, nič neukladá.
+Katastrálna mapa Českej republiky: nájde parcelu podľa adresy alebo podľa katastrálneho územia a čísla a ukáže údaje o pozemku, stavbe na ňom a o ochrane prírody (národný park, CHKO, rezervácie, Natura 2000, ochranné pásma, pamätné stromy). Dáta berie naživo z otvorených služieb ČÚZK, nič neukladá.
 
 - `backend/`: čisté PHP bez frameworku a bez Composeru, JSON API pod `/api`.
 - `frontend/`: Vue 3 + TypeScript + Vite, mapa v Leaflete.

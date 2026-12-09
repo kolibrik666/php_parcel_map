@@ -97,6 +97,12 @@ const parcelRows = computed<Row[]>(() => {
   ]
 })
 
+const protectionRows = computed<Row[]>(() => {
+  const areas = Object.entries(props.parcel?.ochrana ?? {})
+  if (!areas.length) return [[texts.protectedArea, texts.noProtection]]
+  return areas.map(([key, names]) => [texts.protectionLayers[key] ?? key, names.join(', ')])
+})
+
 const buildingRows = (b: Building): Row[] => [
   [texts.buildingType, b.typ],
   [texts.houseNumber, b.cislo],
@@ -212,6 +218,7 @@ const buildingRows = (b: Building): Row[] => [
           </a>
           <button class="secondary" type="button" @click="copyLink">{{ copied ? texts.copied : texts.copyLink }}</button>
         </div>
+        <InfoTable :title="texts.protection" :rows="protectionRows" />
         <InfoTable v-for="b in parcel.stavby" :key="b.kod" :title="texts.building" :rows="buildingRows(b)" />
       </template>
       <p v-else class="note">{{ texts.emptyState }}</p>
