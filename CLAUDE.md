@@ -13,7 +13,7 @@ Backend (from repo root, port 8000). PHP 8.4 is installed with winget (`PHP.PHP.
 
 ```
 php -S localhost:8000 -t backend/public backend/public/index.php
-php backend/tests/parcels_test.php   # assert-based, offline (uses tests/fixtures/cp-sample.xml)
+php -d zend.assertions=1 backend/tests/address_test.php   # assert-based, offline
 ```
 
 Frontend (from `frontend/`):
@@ -30,7 +30,7 @@ There is no test runner or linter: tests are plain PHP scripts with `assert` tha
 
 - `backend/public/index.php` is the single front controller. Routes live in its `$routes` array, keyed `"METHOD /path"` and mapped to closures that return arrays; the controller JSON-encodes the result and returns 404 JSON for unknown routes. Add endpoints there. Handlers throw `InvalidArgumentException` for a 400 and `RuntimeException` for a 502.
 - Parcels are **live, not stored**: `GET /api/parcels?bbox=minLon,minLat,maxLon,maxLat` (`backend/src/parcels.php`) proxies the ČÚZK INSPIRE WFS (`services.cuzk.cz/wfs/inspire-cp-wfs.asp`, `cp:CadastralParcel`) and converts GML to GeoJSON. `MAX_BBOX_DEG` rejects large viewports, so parcels only load when the map is zoomed in (about 20 houses on screen); the frontend should show only the base map below that zoom.
-- The home page (`docs/homepage.md`) uses RÚIAN from the ČÚZK ArcGIS REST service (`ags.cuzk.cz/arcgis/rest/services/RUIAN/MapServer`): `GET /api/search?q=` (cadastral areas + addresses, prefix match, case-sensitive), `GET /api/parcel?ku=&cislo=` and `GET /api/parcel-at?lat=&lng=` return one parcel with land type, land use and its outline as `[lat, lng]` rings for Leaflet.
+- The home page (`docs/homepage.md`) uses RÚIAN from the ČÚZK ArcGIS REST service (`ags.cuzk.cz/arcgis/rest/services/RUIAN/MapServer`): `GET /api/search?q=` (cadastral areas by name prefix; addresses by street then house number, `backend/src/address.php`), `GET /api/parcel?ku=&cislo=` and `GET /api/parcel-at?lat=&lng=` return one parcel with land type, land use and its outline as `[lat, lng]` rings for Leaflet.
 - ČÚZK WFS in `EPSG::4326` uses **lat, lon** axis order, for both the request bbox and `gml:posList`; GeoJSON needs lon, lat. `posListToLonLat` does the swap.
 - The WFS gives only parcel number, cadastral area (k.ú.) code, area and ID. Land type and owners are not available there, so each feature carries `nahlizeni_url` (Nahlížení do KN, which takes the same parcel ID).
 - In development the browser talks only to Vite. `vite.config.ts` proxies `/api/*` to the PHP built-in server, so frontend code calls relative `/api/...` URLs and never needs CORS.
