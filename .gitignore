@@ -8,3 +8,6 @@
 .claude-dev-helper/
 .*project-structure.md
 .claude/
+
+# Local-only skill lock (installed with npx skills)
+skills-lock.json

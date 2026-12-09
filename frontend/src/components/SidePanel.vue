@@ -156,7 +156,7 @@ const area = (m2: number) => `${m2.toLocaleString('cs-CZ')} m²`
         <div class="actions">
           <a
             class="primary"
-            :href="`https://nahlizenidokn.cuzk.cz/ZobrazObjekt.aspx?typ=parcela&id=${parcel.id}`"
+            :href="`https://nahlizenidokn.cuzk.gov.cz/ZobrazObjekt.aspx?typ=parcela&id=${parcel.id}`"
             target="_blank"
             rel="noopener"
           >
