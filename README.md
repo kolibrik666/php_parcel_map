@@ -48,6 +48,15 @@ npm run build
 
 Príkaz najprv skontroluje typy (`vue-tsc`) a potom uloží statické súbory do `frontend/dist`. Na serveri musia statické súbory a `/api` bežať na rovnakej doméne: webový server servíruje `frontend/dist` a požiadavky na `/api/*` posiela do `backend/public/index.php`. Backend na serveri nainštaluješ bez vývojových balíkov: `composer install --no-dev --optimize-autoloader` v priečinku `backend/`.
 
+Hotový build si lokálne vyskúšaš tak, že necháš bežať backend (`composer serve`) a v `frontend/` spustíš:
+
+```
+npm run build
+npm run preview
+```
+
+Otvor http://localhost:4173. `vite preview` servíruje `frontend/dist` a volania `/api/*` posiela na port 8000 rovnako ako `npm run dev`. Zmeny v kóde sa neprejavia, kým znovu nespustíš `npm run build`. Na skutočný server `vite preview` nepatrí, je len na kontrolu buildu.
+
 ## API
 
 | Endpoint | Čo vráti |
