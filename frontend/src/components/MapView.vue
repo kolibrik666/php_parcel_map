@@ -19,10 +19,12 @@ const kn = ref(true)
 const zoom = ref(0)
 const message = ref('')
 
-const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+const MIN_ZOOM = 7 // ČÚZK base map tiles exist from zoom 7 to 19
+// ČÚZK Základní topografická mapa: open data (CC BY 4.0), no key or quota, unlike tile.openstreetmap.org.
+const ztm = L.tileLayer('https://ags.cuzk.cz/arcgis1/rest/services/ZTM_WM/MapServer/tile/{z}/{y}/{x}', {
   maxNativeZoom: 19,
   maxZoom: 20,
-  attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  attribution: 'Základní mapa © ČÚZK',
 })
 const orto = L.tileLayer('https://ags.cuzk.cz/arcgis1/rest/services/ORTOFOTO_WM/MapServer/tile/{z}/{y}/{x}', {
   maxZoom: 20,
@@ -41,9 +43,14 @@ let map: L.Map
 let me: L.CircleMarker | undefined
 
 onMounted(() => {
-  map = L.map(el.value!, { zoomControl: false, maxZoom: 20 }).fitBounds(CZ)
+  map = L.map(el.value!, {
+    zoomControl: false,
+    minZoom: MIN_ZOOM,
+    maxZoom: 20,
+    maxBounds: L.latLngBounds(CZ).pad(0.3), // the base map covers only Czechia
+  }).fitBounds(CZ)
   map.attributionControl.setPrefix(false)
-  osm.addTo(map)
+  ztm.addTo(map)
   knLayer.addTo(map)
   highlight.addTo(map)
   L.control.scale({ imperial: false }).addTo(map)
@@ -77,8 +84,8 @@ const zoomBy = (delta: number) => map.setZoom(map.getZoom() + delta)
 
 function toggleBase() {
   aerial.value = !aerial.value
-  ;(aerial.value ? osm : orto).remove()
-  ;(aerial.value ? orto : osm).addTo(map).bringToBack()
+  ;(aerial.value ? ztm : orto).remove()
+  ;(aerial.value ? orto : ztm).addTo(map).bringToBack()
 }
 
 function toggleKn() {

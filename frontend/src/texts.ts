@@ -87,5 +87,5 @@ export const texts = {
   zoomHint: 'Přibližte mapu pro zobrazení parcel',
   locationError: 'Polohu se nepodařilo zjistit.',
   errorGeneric: 'Něco se pokazilo. Zkuste to znovu.',
-  credits: 'Data © ČÚZK · © přispěvatelé OpenStreetMap',
+  credits: 'Mapy a data © ČÚZK (CC BY 4.0)',
 }

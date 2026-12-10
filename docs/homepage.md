@@ -17,7 +17,7 @@ Nájsť katastrálnu parcelu v ČR a zobraziť jej základné údaje.
 ## Mapa
 - Knižnica: Leaflet. Predvolený zoom control skrytý, nahradený vlastnými Vue buttonmi.
 - Myš: koliesko = zoom, ťahanie = posun, dvojklik = priblíženie. Klávesy: šípky, +/−.
-- Podklad: OpenStreetMap (predvolený), ortofoto ČÚZK (prepínač).
+- Podklad: Základná topografická mapa ČÚZK (predvolený), ortofoto ČÚZK (prepínač). Verejné dlaždice OpenStreetMap nie sú určené pre aplikácie s väčšou návštevnosťou, ČÚZK poskytuje mapy ako otvorené dáta (CC BY 4.0) bez kľúča a limitu.
 - Vrstva: katastrálna mapa ČÚZK (WMS). Viditeľná až pri veľkom priblížení, inak nápoveda „Přibližte pro zobrazení parcel“.
 - Vybraná parcela: obrys v sýtej farbe s tmavým lemom (čitateľný na OSM aj ortofote).
 
