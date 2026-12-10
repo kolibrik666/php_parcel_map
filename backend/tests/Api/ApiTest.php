@@ -31,7 +31,6 @@ final class ApiTest extends TestCase
         yield 'search by place and number' => ['/api/search', ['q' => 'jilem 53/3'], 'search-jilem-53-3'];
         yield 'search by abbreviated street' => ['/api/search', ['q' => 'Václavské nám. 68'], 'search-vaclavske-nam-68'];
         yield 'search by cadastral area' => ['/api/search', ['q' => 'Vinoh'], 'search-vinoh'];
-        yield 'WFS parcels in a viewport' => ['/api/parcels', ['bbox' => '14.4512,50.0836,14.4515,50.0838'], 'parcels-bbox'];
     }
 
     #[DataProvider('answers')]

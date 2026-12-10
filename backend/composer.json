@@ -1,13 +1,12 @@
 {
     "name": "parcel-map/backend",
-    "description": "JSON API for the Czech cadastral parcel map: a live proxy to the open ČÚZK services (RÚIAN, INSPIRE WFS).",
+    "description": "JSON API for the Czech cadastral parcel map: a live proxy to the open ČÚZK RÚIAN service.",
     "type": "project",
     "license": "proprietary",
     "require": {
         "php": ">=8.4",
         "ext-json": "*",
-        "ext-openssl": "*",
-        "ext-simplexml": "*"
+        "ext-openssl": "*"
     },
     "suggest": {
         "ext-curl": "ČÚZK calls then run in parallel; without it they run one by one"

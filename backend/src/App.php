@@ -16,7 +16,6 @@ use App\Ruian\CadastralAreas;
 use App\Ruian\Parcels;
 use App\Ruian\ProtectedAreas;
 use App\Ruian\RuianClient;
-use App\Wfs\WfsParcels;
 
 /** Composition root: the one place that creates the objects and wires them together. */
 final class App
@@ -42,7 +41,6 @@ final class App
             new Parcels($ruian, $cadastralAreas, new Buildings($ruian), new ProtectedAreas()),
             $cadastralAreas,
             new AddressSearch($ruian),
-            new WfsParcels($http),
         );
         return new Router($controller->routes(), $limiter);
     }

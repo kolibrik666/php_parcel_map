@@ -7,7 +7,6 @@ use App\Ruian\AddressSearch;
 use App\Ruian\CadastralAreas;
 use App\Ruian\ParcelNumber;
 use App\Ruian\Parcels;
-use App\Wfs\WfsParcels;
 
 /** The /api endpoints. Each reads and validates its input; the work happens in the services. */
 final readonly class ApiController
@@ -18,7 +17,6 @@ final readonly class ApiController
         private Parcels $parcels,
         private CadastralAreas $cadastralAreas,
         private AddressSearch $addresses,
-        private WfsParcels $wfs,
     ) {
     }
 
@@ -30,7 +28,6 @@ final readonly class ApiController
             'GET /api/search' => new Route($this->search(...), self::CACHE_SECONDS),
             'GET /api/parcel' => new Route($this->parcel(...), self::CACHE_SECONDS),
             'GET /api/parcel-at' => new Route($this->parcelAt(...), self::CACHE_SECONDS),
-            'GET /api/parcels' => new Route($this->parcelsInBbox(...), self::CACHE_SECONDS),
         ];
     }
 
@@ -74,11 +71,5 @@ final readonly class ApiController
             throw new \InvalidArgumentException('Bod leží mimo Českou republiku');
         }
         return $this->parcels->at($lat, $lng);
-    }
-
-    /** ?bbox=minLon,minLat,maxLon,maxLat (WGS84), only small zoomed-in viewports */
-    public function parcelsInBbox(array $query): array
-    {
-        return $this->wfs->inBbox(isset($query['bbox']) ? (string) $query['bbox'] : null);
     }
 }
