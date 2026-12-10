@@ -33,8 +33,9 @@ function fetchAll(array $requests): array
             continue;
         }
         [$url, $post] = is_array($r) ? $r : [$r, null];
-        $file = cacheDir() . '/' . sha1($url . "\n" . $post) . '.json';
-        if (is_file($file) && filemtime($file) > time() - CACHE_TTL) {
+        $dir = cacheDir();
+        $file = $dir === null ? null : $dir . '/' . sha1($url . "\n" . $post) . '.json';
+        if ($file !== null && is_file($file) && filemtime($file) > time() - CACHE_TTL) {
             $out[$k] = json_decode((string) file_get_contents($file), true);
             continue;
         }
@@ -45,7 +46,9 @@ function fetchAll(array $requests): array
         if (!is_array($data) || isset($data['error'])) {
             throw new RuntimeException('Služba ČÚZK neodpovídá');
         }
-        file_put_contents($todo[$k][2], $body, LOCK_EX);
+        if ($todo[$k][2] !== null) {
+            @file_put_contents($todo[$k][2], $body, LOCK_EX); // a failed write only costs the cache
+        }
         $out[$k] = $data;
     }
     return array_map(fn($k) => $out[$k], array_combine(array_keys($requests), array_keys($requests)));
@@ -95,12 +98,24 @@ function download(array $requests): array
     return $out;
 }
 
-function cacheDir(): string
+/**
+ * backend/var/cache: outside the web root and private to the app (not the shared system temp folder, where other
+ * users of a shared host could read or plant answers). Null when PHP cannot write there: the app then runs uncached.
+ */
+function cacheDir(): ?string
 {
-    $dir = sys_get_temp_dir() . '/parcel_map_cache';
-    if (!is_dir($dir)) {
-        @mkdir($dir, 0777, true);
-    } elseif (random_int(1, 200) === 1) { // now and then, drop expired answers so the cache cannot grow forever
+    static $dir = false;
+    if ($dir !== false) {
+        return $dir;
+    }
+    $dir = dirname(__DIR__) . '/var/cache';
+    if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
+        return $dir = null;
+    }
+    if (!is_writable($dir)) {
+        return $dir = null;
+    }
+    if (random_int(1, 200) === 1) { // now and then, drop expired answers so the cache cannot grow forever
         foreach (glob("$dir/*.json") ?: [] as $f) {
             if (@filemtime($f) < time() - CACHE_TTL) {
                 @unlink($f);
@@ -171,20 +186,15 @@ function likeAnyCase(string $field, string $pattern): string
     return implode(' OR ', array_map(fn($p) => "$field LIKE '$p'", array_unique([$pattern, capitalizeFirst($pattern)])));
 }
 
-// Code → name tables of a layer (druh pozemku, typ stavby, …) from its metadata, cached on disk.
+// Code → name tables of a layer (druh pozemku, typ stavby, …) from its metadata (cached like every ČÚZK answer).
 function domains(int $layer): array
 {
-    $file = sys_get_temp_dir() . "/parcel_map_domains_$layer.json";
-    if (is_file($file)) {
-        return json_decode((string) file_get_contents($file), true);
-    }
     $out = [];
     foreach (fetchJson(RUIAN . "/$layer?f=json")['fields'] as $field) {
         foreach ($field['domain']['codedValues'] ?? [] as $cv) {
             $out[$field['name']][$cv['code']] = $cv['name'];
         }
     }
-    file_put_contents($file, json_encode($out, JSON_UNESCAPED_UNICODE));
     return $out;
 }
 

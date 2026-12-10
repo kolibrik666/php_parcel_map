@@ -55,7 +55,9 @@ Príkaz najprv skontroluje typy (`vue-tsc`) a potom uloží statické súbory do
 
 Testy (offline): `php -d zend.assertions=1 backend/tests/address_test.php` a `php -d zend.assertions=1 backend/tests/tasks_test.php`.
 
-Odpovede ČÚZK sa ukladajú na 6 hodín do priečinka `parcel_map_cache` v dočasnom priečinku systému, takže opakované zobrazenie parcely trvá desiatky milisekúnd namiesto sekundy. Úspešné odpovede API majú `Cache-Control: public, max-age=3600`.
+Odpovede ČÚZK sa ukladajú na 6 hodín do priečinka `backend/var/cache` (je v `.gitignore` a mimo verejného priečinka `backend/public`), takže opakované zobrazenie parcely trvá desiatky milisekúnd namiesto sekundy. Úspešné odpovede API majú navyše `Cache-Control: public, max-age=3600`, takže si ich na hodinu pamätá aj prehliadač.
+
+Na serveri musí mať používateľ, pod ktorým beží PHP, právo zapisovať do `backend/var` (napr. `chown www-data backend/var`). Bez neho aplikácia funguje ďalej, len bez cache na serveri.
 
 Chybný vstup vráti 400, neexistujúca parcela 404 a výpadok služby ČÚZK 502, vo všetkých prípadoch s JSON `{"error": "…"}`.
 

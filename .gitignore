@@ -11,3 +11,6 @@
 
 # Local-only skill lock (installed with npx skills)
 skills-lock.json
+
+# Server cache of ČÚZK answers (backend/src/ruian.php)
+backend/var/
