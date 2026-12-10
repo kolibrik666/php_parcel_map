@@ -29,19 +29,34 @@ watch(q, (value) => {
   results.value = null
   searchError.value = ''
   if (value.trim().length < 2) return
-  timer = window.setTimeout(async () => {
-    latest = value
-    searching.value = true
-    try {
-      const r = await search(value.trim())
-      if (latest === value) results.value = r
-    } catch (e) {
-      if (latest === value) searchError.value = (e as Error).message
-    } finally {
-      if (latest === value) searching.value = false
-    }
-  }, 300)
+  timer = window.setTimeout(() => runSearch(value), 300)
 })
+
+async function runSearch(value: string) {
+  latest = value
+  searching.value = true
+  try {
+    const r = await search(value.trim())
+    if (latest === value) results.value = r
+  } catch (e) {
+    if (latest === value) searchError.value = (e as Error).message
+  } finally {
+    if (latest === value) searching.value = false
+  }
+}
+
+// Enter opens the first result, searching right away if the debounce has not run yet.
+async function searchNow() {
+  const value = q.value
+  if (value.trim().length < 2) return
+  clearTimeout(timer)
+  if (!results.value) await runSearch(value)
+  const r = results.value
+  if (q.value !== value || !r) return
+  if (r.parcely[0]) pickParcel(r.parcely[0])
+  else if (r.ku[0]) pickKu(r.ku[0])
+  else if (r.adresy[0]) pickAddress(r.adresy[0])
+}
 
 function pickKu(k: Ku) {
   ku.value = k
@@ -148,6 +163,7 @@ const buildingRows = (b: Building): Row[] => [
             type="search"
             autocomplete="off"
             :placeholder="texts.searchPlaceholder"
+            @keydown.enter.prevent="searchNow"
           />
         </div>
         <p v-if="searching" class="note">{{ texts.searching }}</p>
