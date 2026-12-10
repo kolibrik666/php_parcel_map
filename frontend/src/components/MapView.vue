@@ -14,7 +14,13 @@ const KN_MIN_ZOOM = 17 // ČÚZK serves the cadastral WMS only at 1:5000 and clo
 const HIGHLIGHT = '#ffd60a'
 
 const el = ref<HTMLElement>()
-const aerial = ref(false)
+type Base = 'map' | 'topo' | 'aerial'
+const BASES: { id: Base; icon: 'map' | 'terrain' | 'layers' }[] = [
+  { id: 'map', icon: 'map' },
+  { id: 'topo', icon: 'terrain' },
+  { id: 'aerial', icon: 'layers' },
+]
+const base = ref<Base>('map')
 const kn = ref(true)
 const zoom = ref(0)
 const message = ref('')
@@ -26,6 +32,45 @@ const ztm = L.tileLayer('https://ags.cuzk.cz/arcgis1/rest/services/ZTM_WM/MapSer
   maxZoom: 20,
   attribution: 'Základní mapa © ČÚZK',
 })
+// OpenFreeMap: OpenStreetMap vector tiles, free and keyless but donation-run without an SLA,
+// so ZTM takes over when WebGL is missing or the style fails to load. MapLibre (~800 KB) loads only for this layer.
+const OFM_STYLE = 'https://tiles.openfreemap.org/styles/liberty'
+const OFM_ATTRIBUTION =
+  '<a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+const CZECH_NAME = ['coalesce', ['get', 'name:cs'], ['get', 'name']] // the style labels in English
+let vector: L.Layer | undefined
+
+async function vectorLayer(): Promise<L.Layer> {
+  if (vector) return vector
+  if (!document.createElement('canvas').getContext('webgl2')) throw new Error('WebGL 2 not available')
+  const [{ maplibreGL }] = await Promise.all([import('@maplibre/maplibre-gl-leaflet'), import('maplibre-gl/dist/maplibre-gl.css')])
+  const options = { style: OFM_STYLE, attributionControl: false, pane: 'base' } as const // pane is a Leaflet option the bridge's types leave out
+  const layer = maplibreGL(options)
+  layer.on('add', () => {
+    map.attributionControl.addAttribution(OFM_ATTRIBUTION)
+    // Only a failed style or font load breaks the whole map; single missing tiles are harmless.
+    const gl = layer.getMaplibreMap()
+    // The style names a few POI icons its sprite lacks: draw them as nothing instead of warning for each.
+    gl.on('styleimagemissing', (e) => gl.addImage(e.id, { width: 1, height: 1, data: new Uint8Array(4) }))
+    gl.on('style.load', () => {
+      for (const l of gl.getStyle().layers)
+        // only labels that show a name: road numbers and house numbers keep their own fields
+        if (l.type === 'symbol' && JSON.stringify(l.layout?.['text-field'] ?? '').includes('name'))
+          gl.setLayoutProperty(l.id, 'text-field', CZECH_NAME)
+    })
+    gl.on('error', (e) => {
+      if (!gl.isStyleLoaded() && base.value === 'map') fallBack(e.error)
+    })
+  })
+  layer.on('remove', () => map.attributionControl.removeAttribution(OFM_ATTRIBUTION))
+  return (vector = layer)
+}
+
+function fallBack(error: unknown) {
+  console.warn('OpenFreeMap unavailable, using the ČÚZK base map', error)
+  void setBase('topo')
+}
+
 const orto = L.tileLayer('https://ags.cuzk.cz/arcgis1/rest/services/ORTOFOTO_WM/MapServer/tile/{z}/{y}/{x}', {
   maxZoom: 20,
   attribution: 'Ortofoto © ČÚZK',
@@ -50,7 +95,8 @@ onMounted(() => {
     maxBounds: L.latLngBounds(CZ).pad(0.3), // the base map covers only Czechia
   }).fitBounds(CZ)
   map.attributionControl.setPrefix(false)
-  ztm.addTo(map)
+  map.createPane('base').style.zIndex = '150' // under tilePane (200), so the cadastre stays on top
+  void setBase(base.value)
   knLayer.addTo(map)
   highlight.addTo(map)
   L.control.scale({ imperial: false }).addTo(map)
@@ -65,7 +111,11 @@ onMounted(() => {
   })
   map.on('locationerror', () => (message.value = texts.locationError))
 })
-onBeforeUnmount(() => map.remove())
+let unmounted = false
+onBeforeUnmount(() => {
+  unmounted = true
+  map.remove()
+})
 
 watch(
   () => props.parcel,
@@ -82,10 +132,18 @@ const wholeCountry = () => map.fitBounds(CZ)
 const locate = () => map.locate({ setView: true, maxZoom: 18 })
 const zoomBy = (delta: number) => map.setZoom(map.getZoom() + delta)
 
-function toggleBase() {
-  aerial.value = !aerial.value
-  ;(aerial.value ? ztm : orto).remove()
-  ;(aerial.value ? orto : ztm).addTo(map).bringToBack()
+async function setBase(next: Base) {
+  base.value = next
+  let layer: L.Layer
+  try {
+    layer = next === 'map' ? await vectorLayer() : next === 'topo' ? ztm : orto
+  } catch (error) {
+    return fallBack(error)
+  }
+  if (unmounted || base.value !== next) return // the map closed, or another button was pressed, while MapLibre loaded
+  for (const other of [vector, ztm, orto]) if (other && other !== layer) other.remove()
+  if (!map.hasLayer(layer)) layer.addTo(map)
+  if (layer instanceof L.GridLayer) layer.bringToBack()
 }
 
 function toggleKn() {
@@ -105,9 +163,21 @@ function toggleKn() {
 
     <div class="controls">
       <div class="group">
-        <button class="ctl" type="button" @click="toggleBase">
-          <Icon name="layers" /><span>{{ aerial ? texts.map : texts.aerial }}</span>
+        <button
+          v-for="b in BASES"
+          :key="b.id"
+          class="ctl"
+          type="button"
+          :aria-pressed="base === b.id"
+          :aria-label="texts[b.id]"
+          :title="texts[b.id]"
+          :class="{ on: base === b.id }"
+          @click="setBase(b.id)"
+        >
+          <Icon :name="b.icon" /><span>{{ texts[b.id] }}</span>
         </button>
+      </div>
+      <div class="group">
         <button class="ctl" type="button" :aria-pressed="kn" :class="{ on: kn }" @click="toggleKn">
           <Icon name="grid" /><span>{{ texts.cadastre }}</span>
         </button>

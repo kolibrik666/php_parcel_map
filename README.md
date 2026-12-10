@@ -10,7 +10,7 @@ Katastrálna mapa Českej republiky: nájde parcelu podľa adresy, podľa obce a
 - **PHP 8.4** s rozšírením `openssl` (volania na ČÚZK idú cez HTTPS) a odporúčane `curl` (volania na ČÚZK potom bežia súbežne, detail parcely je asi 2× rýchlejší). Na Windowse: `winget install PHP.PHP.8.4` a v `php.ini` zapnúť `extension=openssl` a `extension=curl`. Či sú zapnuté, overíš príkazom `php -m`.
 - **Composer** 2 ([getcomposer.org](https://getcomposer.org/download/)): autoloader a PHPUnit. Testy potrebujú v `php.ini` aj `extension=mbstring`.
 - **Node.js** 20.19+ alebo 22.12+ (vyžaduje to Vite).
-- Prístup na internet: mapové dlaždice (ČÚZK) aj údaje o parcelách sa načítavajú naživo.
+- Prístup na internet: mapové dlaždice (OpenFreeMap, ČÚZK) aj údaje o parcelách sa načítavajú naživo.
 
 ## Spustenie pre vývoj
 

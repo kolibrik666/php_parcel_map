@@ -5,6 +5,8 @@ const paths = {
   country: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
   locate: 'M12 2v3M12 19v3M2 12h3M19 12h3M12 19a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
   layers: 'M12 3 2 8l10 5 10-5-10-5ZM2 13l10 5 10-5',
+  map: 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2ZM9 4v14M15 6v14',
+  terrain: 'M3 19 9 9l4 6 3-4 5 8H3Z',
   grid: 'M4 4h16v16H4zM4 10h16M10 4v16M15 10v10',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4',
   close: 'M6 6l12 12M18 6 6 18',
