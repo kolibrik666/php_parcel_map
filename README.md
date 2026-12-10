@@ -12,50 +12,69 @@ Katastrálna mapa Českej republiky: nájde parcelu podľa adresy, podľa obce a
 - **Node.js** 20.19+ alebo 22.12+ (vyžaduje to Vite).
 - Prístup na internet: mapové dlaždice (OpenFreeMap, ČÚZK) aj údaje o parcelách sa načítavajú naživo.
 
-## Spustenie pre vývoj
+## Spustenie krok za krokom
 
-Potrebuješ dva terminály.
+Všetky príkazy sa píšu do terminálu (vo VS Code: Terminal → New Terminal). Potrebuješ dva terminály naraz: jeden pre backend, druhý pre frontend.
 
-**1. Backend** (port 8000):
+### 1. Inštalácia
+
+Raz po stiahnutí repozitára a znovu po každom `git pull`, ktorý zmení `backend/composer.json` alebo `frontend/package.json`. Keď si nie si istý, spusti ju aj tak, nič nepokazí.
 
 ```
 cd backend
 composer install
+cd ../frontend
+npm install
+```
+
+`composer install` vytvorí `backend/vendor` (autoloader a PHPUnit), `npm install` vytvorí `frontend/node_modules` (Vue, Leaflet, MapLibre a ďalšie).
+
+### 2. Backend (terminál 1, nechaj ho bežať)
+
+```
+cd backend
 composer serve
 ```
 
-`composer serve` spustí `php -S localhost:8000 -t public public/index.php`.
+`composer serve` spustí `php -S localhost:8000 -t public public/index.php`. Kontrola: http://localhost:8000/api/health vráti `{"status":"ok"}`.
 
-Kontrola: http://localhost:8000/api/health vráti `{"status":"ok"}`.
+### 3. Frontend (terminál 2)
 
-**2. Frontend** (z priečinka `frontend/`):
+Vývojová verzia, ktorá sa po každej úprave kódu sama obnoví:
 
 ```
-npm install
+cd frontend
 npm run dev
 ```
 
-Otvor http://localhost:5173. Vite presmeruje volania `/api/*` na PHP server na porte 8000, takže backend musí bežať.
+Otvor http://localhost:5173. Vite presmeruje volania `/api/*` na PHP server na porte 8000, takže backend musí bežať. Parcelu otvoríš aj priamo odkazom, napríklad http://localhost:5173/?ku=727164&parcela=4079/1.
 
-Parcelu otvoríš aj priamo odkazom, napríklad http://localhost:5173/?ku=727164&parcela=4079/1.
-
-## Produkčný build
+Alebo produkčný build, namiesto `npm run dev`:
 
 ```
 cd frontend
 npm run build
-```
-
-Príkaz najprv skontroluje typy (`vue-tsc`) a potom uloží statické súbory do `frontend/dist`. Na serveri musia statické súbory a `/api` bežať na rovnakej doméne: webový server servíruje `frontend/dist` a požiadavky na `/api/*` posiela do `backend/public/index.php`. Backend na serveri nainštaluješ bez vývojových balíkov: `composer install --no-dev --optimize-autoloader` v priečinku `backend/`.
-
-Hotový build si lokálne vyskúšaš tak, že necháš bežať backend (`composer serve`) a v `frontend/` spustíš:
-
-```
-npm run build
 npm run preview
 ```
 
-Otvor http://localhost:4173. `vite preview` servíruje `frontend/dist` a volania `/api/*` posiela na port 8000 rovnako ako `npm run dev`. Zmeny v kóde sa neprejavia, kým znovu nespustíš `npm run build`. Na skutočný server `vite preview` nepatrí, je len na kontrolu buildu.
+Otvor http://localhost:4173. `npm run build` najprv skontroluje typy (`vue-tsc`) a potom uloží hotové súbory do `frontend/dist`, `npm run preview` ich servíruje a volania `/api/*` posiela na port 8000 rovnako ako `npm run dev`. Zmena v kóde sa tu prejaví až po ďalšom `npm run build`.
+
+### 4. Testy (kedykoľvek, netreba server ani internet)
+
+```
+cd backend
+vendor/bin/phpunit
+```
+
+Podrobnosti sú v časti [Testy](#testy).
+
+### 5. Ukončenie
+
+V každom termináli stlač `Ctrl+C`.
+
+## Nasadenie na server
+
+Na serveri sa `npm run preview` ani `composer serve` nepoužívajú. Statické súbory a `/api` musia bežať na rovnakej doméne: webový server (napríklad nginx alebo Apache) servíruje `frontend/dist` z `npm run build` a požiadavky na `/api/*` posiela do `backend/public/index.php` (PHP-FPM). Backend na serveri nainštaluješ bez vývojových balíkov: `composer install --no-dev --optimize-autoloader` v priečinku `backend/`. Priečinok `backend/var` musí byť zapisovateľný pre PHP, inak beží bez cache a bez limitu požiadaviek.
 
 ## API
 
@@ -126,6 +145,8 @@ Testy bežia offline: `tests/Api/ApiTest.php` púšťa celé API proti odpovedia
 - **Hľadanie alebo detail parcely vo frontende nefunguje:** nebeží backend na porte 8000.
 - **API vráti 429 „Příliš mnoho požadavků“:** z jednej IP adresy prišlo viac ako 120 požiadaviek za minútu. Počkaj minútu, alebo pri vývoji zmaž `backend/var/ratelimit`.
 - **API vráti „Backend is not installed“:** v `backend/` chýba `composer install`.
+- **`composer` nie je rozpoznaný ako príkaz:** Composer nie je v PATH. Nainštaluj ho podľa [getcomposer.org](https://getcomposer.org/download/) (na Windowse inštalátor `Composer-Setup.exe`), alebo spusti `php cesta/k/composer.phar install`. Po zmene PATH znovu otvor terminál (aj celé VS Code).
+- **`npm run build` hlási „Cannot find module“ (napríklad `@maplibre/maplibre-gl-leaflet`):** v `frontend/` chýba `npm install`, typicky po `git pull`, ktorý pridal nový balík.
 - **Prepínač je na „Topografická“, hoci si vybral „Mapa“:** prehliadač nemá WebGL 2 alebo OpenFreeMap neodpovedá, mapa sa preto prepla na mapu ČÚZK. Dôvod je v konzole prehliadača.
 - **Katastrálne hranice v mape nevidno:** ČÚZK ich posiela až pri veľkom priblížení, zhruba na úroveň ulíc. Mapa vtedy ukáže nápovedu „Přibližte mapu pro zobrazení parcel“.
 
