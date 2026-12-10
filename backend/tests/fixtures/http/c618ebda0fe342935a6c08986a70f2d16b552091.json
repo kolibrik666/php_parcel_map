@@ -1,0 +1,5 @@
+{
+    "url": "https://ags.cuzk.cz/arcgis/rest/services/RUIAN/MapServer/4/query?where=nazev+LIKE+%27V%C3%A1clavsk%C3%A9+n%C3%A1m%25%27&outFields=kod&returnGeometry=false&resultRecordCount=200&f=json",
+    "post": null,
+    "response": "{\"displayFieldName\":\"nazev\",\"fieldAliases\":{\"kod\":\"Kód ulice\"},\"fields\":[{\"name\":\"kod\",\"type\":\"esriFieldTypeInteger\",\"alias\":\"Kód ulice\"}],\"features\":[{\"attributes\":{\"kod\":331988}},{\"attributes\":{\"kod\":218146}},{\"attributes\":{\"kod\":245828}},{\"attributes\":{\"kod\":247391}},{\"attributes\":{\"kod\":529982}},{\"attributes\":{\"kod\":178497}},{\"attributes\":{\"kod\":385263}},{\"attributes\":{\"kod\":477265}},{\"attributes\":{\"kod\":169099}},{\"attributes\":{\"kod\":627348}},{\"attributes\":{\"kod\":604364}},{\"attributes\":{\"kod\":616222}},{\"attributes\":{\"kod\":837083}},{\"attributes\":{\"kod\":270890}},{\"attributes\":{\"kod\":651427}},{\"attributes\":{\"kod\":8541}},{\"attributes\":{\"kod\":230952}},{\"attributes\":{\"kod\":265870}},{\"attributes\":{\"kod\":266698}},{\"attributes\":{\"kod\":376426}},{\"attributes\":{\"kod\":674061}}]}"
+}

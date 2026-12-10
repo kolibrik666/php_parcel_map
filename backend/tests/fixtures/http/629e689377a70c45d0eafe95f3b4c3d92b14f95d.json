@@ -1,0 +1,5 @@
+{
+    "url": "https://ags.cuzk.cz/arcgis/rest/services/RUIAN/MapServer/4/query?where=kod+IN+%28463167%2C505331%29&outFields=kod%2Cnazev&returnGeometry=false&f=json",
+    "post": null,
+    "response": "{\"displayFieldName\":\"nazev\",\"fieldAliases\":{\"kod\":\"Kód ulice\",\"nazev\":\"Název ulice\"},\"fields\":[{\"name\":\"kod\",\"type\":\"esriFieldTypeInteger\",\"alias\":\"Kód ulice\"},{\"name\":\"nazev\",\"type\":\"esriFieldTypeString\",\"alias\":\"Název ulice\",\"length\":48}],\"features\":[{\"attributes\":{\"kod\":463167,\"nazev\":\"Ondříčkova\"}},{\"attributes\":{\"kod\":505331,\"nazev\":\"Mahlerovy sady\"}}]}"
+}

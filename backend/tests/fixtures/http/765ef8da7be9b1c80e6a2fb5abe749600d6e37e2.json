@@ -1,0 +1,5 @@
+{
+    "url": "https://ags.cuzk.cz/arcgis/rest/services/RUIAN/MapServer/1/query?where=ulice+IN+%28522392%2C573949%2C444642%2C450006%2C545911%2C628387%2C626554%2C627267%2C24937%2C310808%2C291595%2C328651%2C372951%2C584827%2C300721%2C195898%2C355399%2C339288%29+AND+cislodomovni%3D53+AND+cisloorientacni%3D3&outFields=adresa%2Ccisloorientacni&outSR=4326&returnGeometry=true&resultRecordCount=20&f=json",
+    "post": null,
+    "response": "{\"displayFieldName\":\"nespravny\",\"fieldAliases\":{\"adresa\":\"Adresa\",\"cisloorientacni\":\"Číselná část čísla orientačního\"},\"geometryType\":\"esriGeometryPoint\",\"spatialReference\":{\"wkid\":4326,\"latestWkid\":4326},\"fields\":[{\"name\":\"adresa\",\"type\":\"esriFieldTypeString\",\"alias\":\"Adresa\",\"length\":150},{\"name\":\"cisloorientacni\",\"type\":\"esriFieldTypeSmallInteger\",\"alias\":\"Číselná část čísla orientačního\"}],\"features\":[]}"
+}

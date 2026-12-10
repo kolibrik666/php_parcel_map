@@ -1,0 +1,5 @@
+{
+    "url": "https://ags.cuzk.cz/arcgis/rest/services/RUIAN/MapServer/7/query?where=nazev+LIKE+%27jilem%25%27+OR+nazev+LIKE+%27Jilem%25%27&outFields=kod&returnGeometry=false&resultRecordCount=50&f=json",
+    "post": null,
+    "response": "{\"displayFieldName\":\"nazev\",\"fieldAliases\":{\"kod\":\"Kód katastrálního území\"},\"fields\":[{\"name\":\"kod\",\"type\":\"esriFieldTypeInteger\",\"alias\":\"Kód katastrálního území\"}],\"features\":[{\"attributes\":{\"kod\":746843}},{\"attributes\":{\"kod\":659959}},{\"attributes\":{\"kod\":660019}},{\"attributes\":{\"kod\":659941}}]}"
+}

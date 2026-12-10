@@ -4,17 +4,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Stack
 
-- `backend/`: plain PHP (no framework, no Composer dependencies). JSON API under `/api`.
+- `backend/`: plain PHP 8.4 without a framework: namespaced classes (`App\`, PSR-4 via Composer autoload), no runtime Composer packages; PHPUnit is the only dev dependency. JSON API under `/api`.
 - `frontend/`: Vue 3 single-file components (`<script setup lang="ts">`), TypeScript, built with Vite.
 
 ## Commands
 
-Backend (from repo root, port 8000). PHP 8.4 is installed with winget (`PHP.PHP.8.4`); its `php.ini` must enable `extension=openssl`, otherwise every ČÚZK call fails with 502 "HTTP 0". Also enable `extension=curl`: ČÚZK calls then run in parallel (`curl_multi`); without it they run one by one. A server started before a `php.ini` change keeps its old extensions, so restart it.
+Backend (port 8000). PHP 8.4 is installed with winget (`PHP.PHP.8.4`); its `php.ini` must enable `extension=openssl`, otherwise every ČÚZK call fails with 502. Also enable `extension=curl` (ČÚZK calls then run in parallel; without it they run one by one) and, for PHPUnit, `extension=mbstring`. A server started before a `php.ini` change keeps its old extensions, so restart it. Composer is not on PATH on this machine: `php %LOCALAPPDATA%\Programs\composer\composer.phar`.
 
 ```
-php -S localhost:8000 -t backend/public backend/public/index.php
-php -d zend.assertions=1 backend/tests/address_test.php   # assert-based, offline
-php -d zend.assertions=1 backend/tests/tasks_test.php     # parallel task runner, offline
+cd backend && composer install                                  # autoloader + PHPUnit
+php -S localhost:8000 -t backend/public backend/public/index.php  # from repo root (or: composer serve in backend/)
+cd backend && vendor/bin/phpunit                                # offline, replays recorded ČÚZK answers
+cd backend && RECORD_FIXTURES=1 vendor/bin/phpunit              # records missing answers from live ČÚZK
 ```
 
 Frontend (from `frontend/`):
@@ -25,15 +26,18 @@ npm run dev      # Vite dev server, proxies /api to localhost:8000
 npm run build    # vue-tsc type-check, then production build to frontend/dist
 ```
 
-There is no test runner or linter: tests are plain PHP scripts with `assert` that print `OK`.
+Tests: PHPUnit in `backend/tests`, mirroring `src/`. `tests/Api/ApiTest.php` runs the whole API (wired by `App::router()`) against ČÚZK answers recorded in `tests/fixtures/http` (`Support/ReplayHttpClient`, file name = `Request::cacheKey()`) and compares with `tests/fixtures/expected`, which were captured from the live API. There is no linter.
 
 ## Architecture
 
-- `backend/public/index.php` is the single front controller. Routes live in its `$routes` array, keyed `"METHOD /path"` and mapped to closures that return arrays; the controller JSON-encodes the result and returns 404 JSON for unknown routes. Add endpoints there, but keep only input reading and validation in the route: the work lives in `backend/src/` (plain functions, `require`d by `index.php`). Handlers throw `InvalidArgumentException` for a 400, `OutOfBoundsException` for a 404 and `RuntimeException` for a 502.
-- Parcels are **live, not stored**: `GET /api/parcels?bbox=minLon,minLat,maxLon,maxLat` (`backend/src/parcels.php`) proxies the ČÚZK INSPIRE WFS (`services.cuzk.cz/wfs/inspire-cp-wfs.asp`, `cp:CadastralParcel`) and converts GML to GeoJSON. `MAX_BBOX_DEG` rejects large viewports, so parcels only load when the map is zoomed in (about 20 houses on screen); the frontend should show only the base map below that zoom.
-- The home page (`docs/homepage.md`) uses RÚIAN from the ČÚZK ArcGIS REST service (`ags.cuzk.cz/arcgis/rest/services/RUIAN/MapServer`): `GET /api/search?q=` (cadastral areas by name prefix; addresses by street then house number), `GET /api/parcel?ku=&cislo=` and `GET /api/parcel-at?lat=&lng=` return one parcel with land type, land use, its buildings (RÚIAN StavebniObjekt + addresses), the protected areas it touches (RÚIAN layers 30–67 in one `identify` POST) and its outline as `[lat, lng]` rings for Leaflet. RÚIAN client and parcels: `backend/src/ruian.php`; address parsing and search: `backend/src/address.php`.
-- ČÚZK calls in `ruian.php` go through `fetchAll` (file cache in `backend/var/cache`, git-ignored and outside the web root, `CACHE_TTL` 6 h; runs uncached when PHP cannot write there; parallel with curl). Code that needs several calls is a generator task: it yields a list of requests and gets the answers back in order; `runTasks` sends what all tasks yield in one round together (`parcel()` runs cadastral area, buildings and protected areas side by side). Successful `/api` answers carry `Cache-Control: public, max-age=3600`, errors `no-store`.
-- ČÚZK WFS in `EPSG::4326` uses **lat, lon** axis order, for both the request bbox and `gml:posList`; GeoJSON needs lon, lat. `posListToLonLat` does the swap.
+- `backend/public/index.php` is the single front controller: it loads the Composer autoloader and calls `App\App::router()->handle(...)->send()`. `src/App.php` is the composition root, the only place that creates objects; everything else gets its dependencies through the constructor.
+- `src/Api`: `ApiController::routes()` maps `"METHOD /path"` to a `Route` (handler closure + browser cache max-age). Handlers only read and validate the query, then call a service. `Router` turns exceptions into JSON errors: `InvalidArgumentException` 400, `OutOfBoundsException` (e.g. `Ruian\ParcelNotFound`) 404, `Http\UpstreamUnavailable` 502, anything else 500 with the details only in the error log. Successful answers carry `Cache-Control: public, max-age=3600` (health: `no-store`), errors `no-store`.
+- `src/Http`: infrastructure, knows nothing about parcels. `HttpClient` interface (`CurlHttpClient` with `curl_multi`, `StreamHttpClient` fallback), `FileCache` (`backend/var/cache`, git-ignored, outside the web root, created 0700; disabled when not writable), `TaskRunner` (see below).
+- `src/Ruian`: `RuianClient` (requests, cache of valid answers, code-list domains) and one service per subject: `CadastralAreas`, `Parcels`, `Buildings`, `ProtectedAreas`, `AddressSearch`; value objects `ParcelNumber`, `AddressQuery`; `CzechText` helpers (no mbstring at runtime).
+- Lookups that need several ČÚZK calls are generator tasks: a task yields a list of `Request`s and gets the answers back in order; `TaskRunner` sends what all tasks yield in one round together. `Parcels::load()` runs cadastral area, buildings and protected areas side by side (`ApiTest` checks the batch sizes).
+- Parcels are **live, not stored**: `GET /api/parcels?bbox=minLon,minLat,maxLon,maxLat` (`src/Wfs/WfsParcels.php`, not used by the current frontend) proxies the ČÚZK INSPIRE WFS (`services.cuzk.cz/wfs/inspire-cp-wfs.asp`, `cp:CadastralParcel`) and converts GML to GeoJSON. `MAX_BBOX_DEG` rejects large viewports, so parcels only load when the map is zoomed in (about 20 houses on screen); the frontend should show only the base map below that zoom.
+- The home page (`docs/homepage.md`) uses RÚIAN from the ČÚZK ArcGIS REST service (`ags.cuzk.cz/arcgis/rest/services/RUIAN/MapServer`): `GET /api/search?q=` (cadastral areas by name prefix; addresses by street then house number), `GET /api/parcel?ku=&cislo=` and `GET /api/parcel-at?lat=&lng=` return one parcel with land type, land use, its buildings (RÚIAN StavebniObjekt + addresses), the protected areas it touches (RÚIAN layers 30–67 in one `identify` POST) and its outline as `[lat, lng]` rings for Leaflet.
+- ČÚZK WFS in `EPSG::4326` uses **lat, lon** axis order, for both the request bbox and `gml:posList`; GeoJSON needs lon, lat. `WfsParcels::posListToLonLat` does the swap.
 - The WFS gives only parcel number, cadastral area (k.ú.) code, area and ID. Land type and owners are not available there, so each feature carries `nahlizeni_url` (Nahlížení do KN, which takes the same parcel ID).
 - In development the browser talks only to Vite. `vite.config.ts` proxies `/api/*` to the PHP built-in server, so frontend code calls relative `/api/...` URLs and never needs CORS.
 - `.browser-pilot/` and `.plugin-config/` are generated by Claude Code plugins, not part of the app.

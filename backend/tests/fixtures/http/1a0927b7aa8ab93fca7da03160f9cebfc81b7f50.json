@@ -1,0 +1,5 @@
+{
+    "url": "https://ags.cuzk.cz/arcgis/rest/services/RUIAN/MapServer/11/query?where=kod+IN+%28490261%29&outFields=kod%2Cnazev&returnGeometry=false&f=json",
+    "post": null,
+    "response": "{\"displayFieldName\":\"nazev\",\"fieldAliases\":{\"kod\":\"Kód části obce\",\"nazev\":\"Název části obce\"},\"fields\":[{\"name\":\"kod\",\"type\":\"esriFieldTypeInteger\",\"alias\":\"Kód části obce\"},{\"name\":\"nazev\",\"type\":\"esriFieldTypeString\",\"alias\":\"Název části obce\",\"length\":48}],\"features\":[{\"attributes\":{\"kod\":490261,\"nazev\":\"Žižkov\"}}]}"
+}

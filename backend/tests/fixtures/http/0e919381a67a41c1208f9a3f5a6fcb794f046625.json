@@ -1,0 +1,5 @@
+{
+    "url": "https://ags.cuzk.cz/arcgis/rest/services/RUIAN/MapServer/8/query?where=kod+IN+%28500097%29&outFields=kod%2Cnazev&returnGeometry=false&f=json",
+    "post": null,
+    "response": "{\"displayFieldName\":\"nazev\",\"fieldAliases\":{\"kod\":\"Kód MOMC\",\"nazev\":\"Název MOMC\"},\"fields\":[{\"name\":\"kod\",\"type\":\"esriFieldTypeInteger\",\"alias\":\"Kód MOMC\"},{\"name\":\"nazev\",\"type\":\"esriFieldTypeString\",\"alias\":\"Název MOMC\",\"length\":48}],\"features\":[{\"attributes\":{\"kod\":500097,\"nazev\":\"Praha 3\"}}]}"
+}

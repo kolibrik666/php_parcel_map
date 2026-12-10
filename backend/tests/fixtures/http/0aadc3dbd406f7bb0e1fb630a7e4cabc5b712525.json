@@ -1,0 +1,5 @@
+{
+    "url": "https://ags.cuzk.cz/arcgis/rest/services/RUIAN/MapServer/12/query?where=kod+IN+%28569852%29&outFields=kod%2Cnazev&returnGeometry=false&f=json",
+    "post": null,
+    "response": "{\"displayFieldName\":\"nazev\",\"fieldAliases\":{\"kod\":\"Kód obce\",\"nazev\":\"Název obce\"},\"fields\":[{\"name\":\"kod\",\"type\":\"esriFieldTypeInteger\",\"alias\":\"Kód obce\"},{\"name\":\"nazev\",\"type\":\"esriFieldTypeString\",\"alias\":\"Název obce\",\"length\":48}],\"features\":[{\"attributes\":{\"kod\":569852,\"nazev\":\"Běleč nad Orlicí\"}}]}"
+}

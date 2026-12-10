@@ -2,12 +2,13 @@
 
 Katastrálna mapa Českej republiky: nájde parcelu podľa adresy, podľa obce alebo katastrálneho územia a čísla, alebo kliknutím do mapy, a ukáže údaje o pozemku, stavbe na ňom a o ochrane prírody (národný park, CHKO, rezervácie, Natura 2000, ochranné pásma, pamätné stromy). Dáta berie naživo z otvorených služieb ČÚZK, nič neukladá.
 
-- `backend/`: čisté PHP bez frameworku a bez Composeru, JSON API pod `/api`.
+- `backend/`: čisté PHP 8.4 bez frameworku, malé triedy s menným priestorom `App\` (autoloading cez Composer, žiadne knižnice za behu, PHPUnit iba na testy). JSON API pod `/api`.
 - `frontend/`: Vue 3 + TypeScript + Vite, mapa v Leaflete.
 
 ## Požiadavky
 
 - **PHP 8.4** s rozšírením `openssl` (volania na ČÚZK idú cez HTTPS) a odporúčane `curl` (volania na ČÚZK potom bežia súbežne, detail parcely je asi 2× rýchlejší). Na Windowse: `winget install PHP.PHP.8.4` a v `php.ini` zapnúť `extension=openssl` a `extension=curl`. Či sú zapnuté, overíš príkazom `php -m`.
+- **Composer** 2 ([getcomposer.org](https://getcomposer.org/download/)): autoloader a PHPUnit. Testy potrebujú v `php.ini` aj `extension=mbstring`.
 - **Node.js** 20.19+ alebo 22.12+ (vyžaduje to Vite).
 - Prístup na internet: mapové dlaždice (OpenStreetMap, ČÚZK) aj údaje o parcelách sa načítavajú naživo.
 
@@ -15,11 +16,15 @@ Katastrálna mapa Českej republiky: nájde parcelu podľa adresy, podľa obce a
 
 Potrebuješ dva terminály.
 
-**1. Backend** (z koreňa repozitára, port 8000):
+**1. Backend** (port 8000):
 
 ```
-php -S localhost:8000 -t backend/public backend/public/index.php
+cd backend
+composer install
+composer serve
 ```
+
+`composer serve` spustí `php -S localhost:8000 -t public public/index.php`.
 
 Kontrola: http://localhost:8000/api/health vráti `{"status":"ok"}`.
 
@@ -41,7 +46,7 @@ cd frontend
 npm run build
 ```
 
-Príkaz najprv skontroluje typy (`vue-tsc`) a potom uloží statické súbory do `frontend/dist`. Na serveri musia statické súbory a `/api` bežať na rovnakej doméne: webový server servíruje `frontend/dist` a požiadavky na `/api/*` posiela do `backend/public/index.php`.
+Príkaz najprv skontroluje typy (`vue-tsc`) a potom uloží statické súbory do `frontend/dist`. Na serveri musia statické súbory a `/api` bežať na rovnakej doméne: webový server servíruje `frontend/dist` a požiadavky na `/api/*` posiela do `backend/public/index.php`. Backend na serveri nainštaluješ bez vývojových balíkov: `composer install --no-dev --optimize-autoloader` v priečinku `backend/`.
 
 ## API
 
@@ -53,18 +58,49 @@ Príkaz najprv skontroluje typy (`vue-tsc`) a potom uloží statické súbory do
 | `GET /api/parcel-at?lat=50.0755&lng=14.4378` | parcelu pod bodom, s rovnakými údajmi |
 | `GET /api/parcels?bbox=minLon,minLat,maxLon,maxLat` | parcely v malom výreze mapy ako GeoJSON |
 
-Testy (offline): `php -d zend.assertions=1 backend/tests/address_test.php` a `php -d zend.assertions=1 backend/tests/tasks_test.php`.
-
 Odpovede ČÚZK sa ukladajú na 6 hodín do priečinka `backend/var/cache` (je v `.gitignore` a mimo verejného priečinka `backend/public`), takže opakované zobrazenie parcely trvá desiatky milisekúnd namiesto sekundy. Úspešné odpovede API majú navyše `Cache-Control: public, max-age=3600`, takže si ich na hodinu pamätá aj prehliadač.
 
 Na serveri musí mať používateľ, pod ktorým beží PHP, právo zapisovať do `backend/var` (napr. `chown www-data backend/var`). Bez neho aplikácia funguje ďalej, len bez cache na serveri.
 
 Chybný vstup vráti 400, neexistujúca parcela 404 a výpadok služby ČÚZK 502, vo všetkých prípadoch s JSON `{"error": "…"}`.
 
+## Architektúra backendu
+
+```
+backend/
+  public/index.php       vstupný bod: autoloader, App::router()->handle(...)->send()
+  src/
+    App.php              composition root: jediné miesto, ktoré vytvára a prepája objekty
+    Api/                 ApiController (routy + validácia vstupu), Router (výnimky → 400/404/502/500), Route, Response
+    Http/                infraštruktúra bez znalosti parciel: HttpClient (curl / streams), FileCache, TaskRunner
+    Ruian/               RuianClient a služby CadastralAreas, Parcels, Buildings, ProtectedAreas, AddressSearch,
+                         hodnotové objekty ParcelNumber a AddressQuery
+    Wfs/                 WfsParcels: INSPIRE WFS → GeoJSON
+  tests/                 PHPUnit, rovnaká štruktúra ako src/
+```
+
+Rozhodnutia:
+
+- **Dáta sa neukladajú, berú sa naživo z ČÚZK.** Katastrálne dáta sú verejné a ČÚZK ich aktualizuje denne. Vlastná databáza by sa musela synchronizovať a stále by zaostávala.
+- **Cache na dvoch miestach.** Na serveri (6 hodín) chráni ČÚZK a zrýchľuje parcely pre všetkých návštevníkov, v prehliadači (1 hodina) robí opakované zobrazenie okamžitým.
+- **Súbežné volania.** Detail parcely potrebuje asi 9 dotazov na ČÚZK. Tie, ktoré na sebe nezávisia, idú naraz (`TaskRunner` a generátory), takže detail trvá 4 kolá namiesto 9 dotazov za sebou.
+- **Závislosti cez konštruktor a rozhranie `HttpClient`.** Testy dosadia `ReplayHttpClient`, ktorý odpovedá zaznamenanými odpoveďami ČÚZK. Celé API sa tak testuje bez internetu a vždy na rovnakých dátach.
+- **Žiadny framework ani knižnice za behu.** Backend má pár endpointov a framework by pridal viac kódu, než ušetrí.
+
+## Testy
+
+```
+cd backend
+vendor/bin/phpunit
+```
+
+Testy bežia offline: `tests/Api/ApiTest.php` púšťa celé API proti odpovediam ČÚZK zaznamenaným v `tests/fixtures/http` a výsledok porovnáva so snímkami v `tests/fixtures/expected`. Chýbajúce odpovede zaznamenáš zo živého ČÚZK príkazom `RECORD_FIXTURES=1 vendor/bin/phpunit`.
+
 ## Možné problémy
 
 - **Každé volanie API vráti 502:** PHP nemá zapnuté `openssl`, alebo ČÚZK práve neodpovedá. Po úprave `php.ini` server reštartuj.
 - **Hľadanie alebo detail parcely vo frontende nefunguje:** nebeží backend na porte 8000.
+- **API vráti „Backend is not installed“:** v `backend/` chýba `composer install`.
 - **Katastrálne hranice v mape nevidno:** ČÚZK ich posiela až pri veľkom priblížení, zhruba na úroveň ulíc. Mapa vtedy ukáže nápovedu „Přibližte mapu pro zobrazení parcel“.
 
 Viac o návrhu a rozhodnutiach je v [docs/homepage.md](docs/homepage.md).

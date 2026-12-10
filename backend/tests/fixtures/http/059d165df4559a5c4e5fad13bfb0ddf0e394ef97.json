@@ -1,0 +1,5 @@
+{
+    "url": "https://ags.cuzk.cz/arcgis/rest/services/RUIAN/MapServer/7/query?where=kod+IN+%28782033%29&outFields=kod%2Cnazev%2Cobec&returnGeometry=false&f=json",
+    "post": null,
+    "response": "{\"displayFieldName\":\"nazev\",\"fieldAliases\":{\"kod\":\"Kód katastrálního území\",\"nazev\":\"Název katastrálního území\",\"obec\":\"Nadřazená obec\"},\"fields\":[{\"name\":\"kod\",\"type\":\"esriFieldTypeInteger\",\"alias\":\"Kód katastrálního území\"},{\"name\":\"nazev\",\"type\":\"esriFieldTypeString\",\"alias\":\"Název katastrálního území\",\"length\":48},{\"name\":\"obec\",\"type\":\"esriFieldTypeInteger\",\"alias\":\"Nadřazená obec\"}],\"features\":[{\"attributes\":{\"kod\":782033,\"nazev\":\"Vilémovice u Macochy\",\"obec\":582654}}]}"
+}

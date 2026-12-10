@@ -1,0 +1,5 @@
+{
+    "url": "https://ags.cuzk.cz/arcgis/rest/services/RUIAN/MapServer/5/query?where=katastralniuzemi+IN+%28746843%2C659959%2C660019%2C659941%2C659975%29+AND+kmenovecislo%3D53+AND+druhcislovanikod%3D2+AND+poddelenicisla+%3D3&outFields=katastralniuzemi%2Ccisloparcely%2Cdruhcislovanikod&returnGeometry=false&resultRecordCount=6&f=json",
+    "post": null,
+    "response": "{\"displayFieldName\":\"nespravny\",\"fieldAliases\":{\"katastralniuzemi\":\"Nadřazené katastrální území\",\"cisloparcely\":\"Číslo parcely\",\"druhcislovanikod\":\"Rozlišení druhu číslování parcely\"},\"fields\":[{\"name\":\"katastralniuzemi\",\"type\":\"esriFieldTypeInteger\",\"alias\":\"Nadřazené katastrální území\"},{\"name\":\"cisloparcely\",\"type\":\"esriFieldTypeString\",\"alias\":\"Číslo parcely\",\"length\":10},{\"name\":\"druhcislovanikod\",\"type\":\"esriFieldTypeInteger\",\"alias\":\"Rozlišení druhu číslování parcely\"}],\"features\":[{\"attributes\":{\"katastralniuzemi\":746843,\"cisloparcely\":\"53/3\",\"druhcislovanikod\":2}}]}"
+}

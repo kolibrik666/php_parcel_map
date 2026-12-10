@@ -1,0 +1,5 @@
+{
+    "url": "https://ags.cuzk.cz/arcgis/rest/services/RUIAN/MapServer/12/query?where=nazev+LIKE+%27jilem%25%27+OR+nazev+LIKE+%27Jilem%25%27&outFields=kod&returnGeometry=false&resultRecordCount=10&f=json",
+    "post": null,
+    "response": "{\"displayFieldName\":\"nazev\",\"fieldAliases\":{\"kod\":\"Kód obce\"},\"fields\":[{\"name\":\"kod\",\"type\":\"esriFieldTypeInteger\",\"alias\":\"Kód obce\"}],\"features\":[{\"attributes\":{\"kod\":548413}},{\"attributes\":{\"kod\":577197}},{\"attributes\":{\"kod\":562769}}]}"
+}

@@ -14,3 +14,7 @@ skills-lock.json
 
 # Server cache of ČÚZK answers (backend/src/ruian.php)
 backend/var/
+
+# Composer packages (backend: composer install)
+backend/vendor/
+backend/.phpunit.result.cache

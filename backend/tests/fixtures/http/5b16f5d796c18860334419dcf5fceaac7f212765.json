@@ -1,0 +1,5 @@
+{
+    "url": "https://ags.cuzk.cz/arcgis/rest/services/RUIAN/MapServer/4/query?where=nazev+LIKE+%27jilem%25%27+OR+nazev+LIKE+%27Jilem%25%27&outFields=kod&returnGeometry=false&resultRecordCount=200&f=json",
+    "post": null,
+    "response": "{\"displayFieldName\":\"nazev\",\"fieldAliases\":{\"kod\":\"Kód ulice\"},\"fields\":[{\"name\":\"kod\",\"type\":\"esriFieldTypeInteger\",\"alias\":\"Kód ulice\"}],\"features\":[{\"attributes\":{\"kod\":522392}},{\"attributes\":{\"kod\":573949}},{\"attributes\":{\"kod\":444642}},{\"attributes\":{\"kod\":450006}},{\"attributes\":{\"kod\":545911}},{\"attributes\":{\"kod\":628387}},{\"attributes\":{\"kod\":626554}},{\"attributes\":{\"kod\":627267}},{\"attributes\":{\"kod\":24937}},{\"attributes\":{\"kod\":310808}},{\"attributes\":{\"kod\":291595}},{\"attributes\":{\"kod\":328651}},{\"attributes\":{\"kod\":372951}},{\"attributes\":{\"kod\":584827}},{\"attributes\":{\"kod\":300721}},{\"attributes\":{\"kod\":195898}},{\"attributes\":{\"kod\":355399}},{\"attributes\":{\"kod\":339288}}]}"
+}

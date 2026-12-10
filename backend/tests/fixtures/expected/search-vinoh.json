@@ -1,0 +1,43 @@
+{
+  "parcely": [],
+  "ku": [
+    {
+      "kod": 727164,
+      "nazev": "Vinohrady",
+      "obec": "Praha",
+      "obecKod": 554782
+    }
+  ],
+  "adresy": [
+    {
+      "adresa": "Vinohradská 2446/54, 78501 Šternberk",
+      "lat": 49.73025543023534,
+      "lng": 17.293038080588573
+    },
+    {
+      "adresa": "Vinohradská 2463/24, 78501 Šternberk",
+      "lat": 49.72939264321182,
+      "lng": 17.2909758675852
+    },
+    {
+      "adresa": "Vinohradská 212/36, 78501 Šternberk",
+      "lat": 49.72831792652059,
+      "lng": 17.28803926720101
+    },
+    {
+      "adresa": "Vinohradská 571/2, 78501 Šternberk",
+      "lat": 49.730891688819234,
+      "lng": 17.295304985712228
+    },
+    {
+      "adresa": "Vinohradská 2628/10a, 78501 Šternberk",
+      "lat": 49.73069509072954,
+      "lng": 17.294493502464984
+    },
+    {
+      "adresa": "Vinohradská 2572/10, 78501 Šternberk",
+      "lat": 49.73084809367217,
+      "lng": 17.29448422851647
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+    "url": "https://ags.cuzk.cz/arcgis/rest/services/RUIAN/MapServer/1/query?where=stavebniobjekt+IN+%2821717311%29&outFields=adresa%2Culice%2Cstavebniobjekt&returnGeometry=false&f=json",
+    "post": null,
+    "response": "{\"displayFieldName\":\"nespravny\",\"fieldAliases\":{\"adresa\":\"Adresa\",\"ulice\":\"Nadřazená ulice\",\"stavebniobjekt\":\"Nadřazený stavební objekt\"},\"fields\":[{\"name\":\"adresa\",\"type\":\"esriFieldTypeString\",\"alias\":\"Adresa\",\"length\":150},{\"name\":\"ulice\",\"type\":\"esriFieldTypeInteger\",\"alias\":\"Nadřazená ulice\"},{\"name\":\"stavebniobjekt\",\"type\":\"esriFieldTypeInteger\",\"alias\":\"Nadřazený stavební objekt\"}],\"features\":[{\"attributes\":{\"adresa\":\"Ondříčkova 2699, Žižkov, 13000 Praha 3\",\"ulice\":463167,\"stavebniobjekt\":21717311}},{\"attributes\":{\"adresa\":\"Mahlerovy sady 2699/1, Žižkov, 13000 Praha 3\",\"ulice\":505331,\"stavebniobjekt\":21717311}}]}"
+}

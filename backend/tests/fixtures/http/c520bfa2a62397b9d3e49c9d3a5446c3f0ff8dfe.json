@@ -1,0 +1,5 @@
+{
+    "url": "https://ags.cuzk.cz/arcgis/rest/services/RUIAN/MapServer/7/query?where=nazev+LIKE+%27V%C3%A1clavsk%C3%A9+n%C3%A1m.+68%25%27&outFields=kod&orderByFields=nazev&returnGeometry=false&resultRecordCount=6&f=json",
+    "post": null,
+    "response": "{\"displayFieldName\":\"nazev\",\"fieldAliases\":{\"kod\":\"Kód katastrálního území\"},\"fields\":[{\"name\":\"kod\",\"type\":\"esriFieldTypeInteger\",\"alias\":\"Kód katastrálního území\"}],\"features\":[]}"
+}
