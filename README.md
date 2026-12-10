@@ -18,7 +18,7 @@ Všetky príkazy sa píšu do terminálu (vo VS Code: Terminal → New Terminal)
 
 ### 1. Inštalácia
 
-Raz po stiahnutí repozitára a znovu po každom `git pull`, ktorý zmení `backend/composer.json` alebo `frontend/package.json`. Keď si nie si istý, spusti ju aj tak, nič nepokazí.
+Stačí raz po stiahnutí repozitára.
 
 ```
 cd backend
@@ -146,7 +146,7 @@ Testy bežia offline: `tests/Api/ApiTest.php` púšťa celé API proti odpovedia
 - **API vráti 429 „Příliš mnoho požadavků“:** z jednej IP adresy prišlo viac ako 120 požiadaviek za minútu. Počkaj minútu, alebo pri vývoji zmaž `backend/var/ratelimit`.
 - **API vráti „Backend is not installed“:** v `backend/` chýba `composer install`.
 - **`composer` nie je rozpoznaný ako príkaz:** Composer nie je v PATH. Nainštaluj ho podľa [getcomposer.org](https://getcomposer.org/download/) (na Windowse inštalátor `Composer-Setup.exe`), alebo spusti `php cesta/k/composer.phar install`. Po zmene PATH znovu otvor terminál (aj celé VS Code).
-- **`npm run build` hlási „Cannot find module“ (napríklad `@maplibre/maplibre-gl-leaflet`):** v `frontend/` chýba `npm install`, typicky po `git pull`, ktorý pridal nový balík.
+- **`npm run build` hlási „Cannot find module“ (napríklad `@maplibre/maplibre-gl-leaflet`):** v `frontend/` chýba `npm install`.
 - **Prepínač je na „Topografická“, hoci si vybral „Mapa“:** prehliadač nemá WebGL 2 alebo OpenFreeMap neodpovedá, mapa sa preto prepla na mapu ČÚZK. Dôvod je v konzole prehliadača.
 - **Katastrálne hranice v mape nevidno:** ČÚZK ich posiela až pri veľkom priblížení, zhruba na úroveň ulíc. Mapa vtedy ukáže nápovedu „Přibližte mapu pro zobrazení parcel“.
 
