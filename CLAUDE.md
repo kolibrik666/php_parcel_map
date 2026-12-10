@@ -9,11 +9,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Commands
 
-Backend (from repo root, port 8000). PHP 8.4 is installed with winget (`PHP.PHP.8.4`); its `php.ini` must enable `extension=openssl`, otherwise every ČÚZK call fails with 502 "HTTP 0". A server started before `php.ini` existed keeps running without openssl, so restart it.
+Backend (from repo root, port 8000). PHP 8.4 is installed with winget (`PHP.PHP.8.4`); its `php.ini` must enable `extension=openssl`, otherwise every ČÚZK call fails with 502 "HTTP 0". Also enable `extension=curl`: ČÚZK calls then run in parallel (`curl_multi`); without it they run one by one. A server started before a `php.ini` change keeps its old extensions, so restart it.
 
 ```
 php -S localhost:8000 -t backend/public backend/public/index.php
 php -d zend.assertions=1 backend/tests/address_test.php   # assert-based, offline
+php -d zend.assertions=1 backend/tests/tasks_test.php     # parallel task runner, offline
 ```
 
 Frontend (from `frontend/`):
@@ -31,6 +32,7 @@ There is no test runner or linter: tests are plain PHP scripts with `assert` tha
 - `backend/public/index.php` is the single front controller. Routes live in its `$routes` array, keyed `"METHOD /path"` and mapped to closures that return arrays; the controller JSON-encodes the result and returns 404 JSON for unknown routes. Add endpoints there, but keep only input reading and validation in the route: the work lives in `backend/src/` (plain functions, `require`d by `index.php`). Handlers throw `InvalidArgumentException` for a 400, `OutOfBoundsException` for a 404 and `RuntimeException` for a 502.
 - Parcels are **live, not stored**: `GET /api/parcels?bbox=minLon,minLat,maxLon,maxLat` (`backend/src/parcels.php`) proxies the ČÚZK INSPIRE WFS (`services.cuzk.cz/wfs/inspire-cp-wfs.asp`, `cp:CadastralParcel`) and converts GML to GeoJSON. `MAX_BBOX_DEG` rejects large viewports, so parcels only load when the map is zoomed in (about 20 houses on screen); the frontend should show only the base map below that zoom.
 - The home page (`docs/homepage.md`) uses RÚIAN from the ČÚZK ArcGIS REST service (`ags.cuzk.cz/arcgis/rest/services/RUIAN/MapServer`): `GET /api/search?q=` (cadastral areas by name prefix; addresses by street then house number), `GET /api/parcel?ku=&cislo=` and `GET /api/parcel-at?lat=&lng=` return one parcel with land type, land use, its buildings (RÚIAN StavebniObjekt + addresses), the protected areas it touches (RÚIAN layers 30–67 in one `identify` POST) and its outline as `[lat, lng]` rings for Leaflet. RÚIAN client and parcels: `backend/src/ruian.php`; address parsing and search: `backend/src/address.php`.
+- ČÚZK calls in `ruian.php` go through `fetchAll` (file cache in `sys_get_temp_dir()/parcel_map_cache`, `CACHE_TTL` 6 h; parallel with curl). Code that needs several calls is a generator task: it yields a list of requests and gets the answers back in order; `runTasks` sends what all tasks yield in one round together (`parcel()` runs cadastral area, buildings and protected areas side by side). Successful `/api` answers carry `Cache-Control: public, max-age=3600`, errors `no-store`.
 - ČÚZK WFS in `EPSG::4326` uses **lat, lon** axis order, for both the request bbox and `gml:posList`; GeoJSON needs lon, lat. `posListToLonLat` does the swap.
 - The WFS gives only parcel number, cadastral area (k.ú.) code, area and ID. Land type and owners are not available there, so each feature carries `nahlizeni_url` (Nahlížení do KN, which takes the same parcel ID).
 - In development the browser talks only to Vite. `vite.config.ts` proxies `/api/*` to the PHP built-in server, so frontend code calls relative `/api/...` URLs and never needs CORS.

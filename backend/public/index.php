@@ -9,6 +9,7 @@ require __DIR__ . '/../src/address.php';
 // Routes read and validate input; the work lives in ../src. Errors: InvalidArgumentException → 400,
 // OutOfBoundsException → 404, RuntimeException (ČÚZK failed) → 502.
 header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store'); // errors and health; a successful data answer overrides it below
 
 $method = $_SERVER['REQUEST_METHOD'];
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
@@ -63,7 +64,11 @@ if ($handler === null) {
 }
 
 try {
-    echo json_encode($handler(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    $body = json_encode($handler(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    if ($path !== '/api/health') {
+        header('Cache-Control: public, max-age=3600'); // cadastral data changes daily at most
+    }
+    echo $body;
 } catch (InvalidArgumentException $e) {
     http_response_code(400);
     echo json_encode(['error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);

@@ -7,7 +7,7 @@ Katastrálna mapa Českej republiky: nájde parcelu podľa adresy, podľa obce a
 
 ## Požiadavky
 
-- **PHP 8.4** s rozšírením `openssl` (volania na ČÚZK idú cez HTTPS). Na Windowse: `winget install PHP.PHP.8.4` a v `php.ini` zapnúť `extension=openssl`. Či je zapnuté, overíš príkazom `php -m`.
+- **PHP 8.4** s rozšírením `openssl` (volania na ČÚZK idú cez HTTPS) a odporúčane `curl` (volania na ČÚZK potom bežia súbežne, detail parcely je asi 2× rýchlejší). Na Windowse: `winget install PHP.PHP.8.4` a v `php.ini` zapnúť `extension=openssl` a `extension=curl`. Či sú zapnuté, overíš príkazom `php -m`.
 - **Node.js** 20.19+ alebo 22.12+ (vyžaduje to Vite).
 - Prístup na internet: mapové dlaždice (OpenStreetMap, ČÚZK) aj údaje o parcelách sa načítavajú naživo.
 
@@ -53,7 +53,9 @@ Príkaz najprv skontroluje typy (`vue-tsc`) a potom uloží statické súbory do
 | `GET /api/parcel-at?lat=50.0755&lng=14.4378` | parcelu pod bodom, s rovnakými údajmi |
 | `GET /api/parcels?bbox=minLon,minLat,maxLon,maxLat` | parcely v malom výreze mapy ako GeoJSON |
 
-Test parsovania adries: `php -d zend.assertions=1 backend/tests/address_test.php`.
+Testy (offline): `php -d zend.assertions=1 backend/tests/address_test.php` a `php -d zend.assertions=1 backend/tests/tasks_test.php`.
+
+Odpovede ČÚZK sa ukladajú na 6 hodín do priečinka `parcel_map_cache` v dočasnom priečinku systému, takže opakované zobrazenie parcely trvá desiatky milisekúnd namiesto sekundy. Úspešné odpovede API majú `Cache-Control: public, max-age=3600`.
 
 Chybný vstup vráti 400, neexistujúca parcela 404 a výpadok služby ČÚZK 502, vo všetkých prípadoch s JSON `{"error": "…"}`.
 
