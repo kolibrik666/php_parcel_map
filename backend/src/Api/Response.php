@@ -9,6 +9,8 @@ final readonly class Response
         public int $status,
         public array $body,
         public string $cacheControl = 'no-store',
+        /** @var array<string, string> extra headers, e.g. Retry-After */
+        public array $headers = [],
     ) {
     }
 
@@ -23,6 +25,11 @@ final readonly class Response
         return new self($status, ['error' => $message]);
     }
 
+    public static function tooManyRequests(int $retryAfterSeconds): self
+    {
+        return new self(429, ['error' => 'Příliš mnoho požadavků, zkuste to za chvíli znovu.'], 'no-store', ['Retry-After' => (string) $retryAfterSeconds]);
+    }
+
     public function json(): string
     {
         return json_encode($this->body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
@@ -33,6 +40,9 @@ final readonly class Response
         http_response_code($this->status);
         header('Content-Type: application/json; charset=utf-8');
         header("Cache-Control: $this->cacheControl");
+        foreach ($this->headers as $name => $value) {
+            header("$name: $value");
+        }
         echo $this->json();
     }
 }

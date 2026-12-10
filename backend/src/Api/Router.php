@@ -3,25 +3,37 @@ declare(strict_types=1);
 
 namespace App\Api;
 
+use App\Http\RateLimiter;
 use App\Http\UpstreamUnavailable;
 
 /**
  * Finds the route for "METHOD /path" and turns its result or exception into a JSON response:
  * InvalidArgumentException → 400, OutOfBoundsException → 404, UpstreamUnavailable (ČÚZK) → 502, anything else → 500.
+ * A client over the RateLimiter's limit gets 429 before its route runs.
  */
 final readonly class Router
 {
+    private RateLimiter $limiter;
+
     /** @param array<string, Route> $routes keyed "METHOD /path" */
-    public function __construct(private array $routes)
+    public function __construct(private array $routes, ?RateLimiter $limiter = null)
     {
+        $this->limiter = $limiter ?? RateLimiter::disabled();
     }
 
-    /** @param array<string, mixed> $query query string parameters */
-    public function handle(string $method, string $path, array $query): Response
+    /**
+     * @param array<string, mixed> $query query string parameters
+     * @param string $client who is asking (the IP address), for the rate limit
+     */
+    public function handle(string $method, string $path, array $query, string $client = ''): Response
     {
         $route = $this->routes["$method $path"] ?? null;
         if ($route === null) {
             return Response::error(404, 'Not found');
+        }
+        $retryAfter = $this->limiter->retryAfter($client);
+        if ($retryAfter !== null) {
+            return Response::tooManyRequests($retryAfter);
         }
         try {
             return Response::ok(($route->handler)($query), $route->maxAgeSeconds);

@@ -5,6 +5,7 @@ namespace App\Tests\Api;
 
 use App\Api\Route;
 use App\Api\Router;
+use App\Http\RateLimiter;
 use App\Http\UpstreamUnavailable;
 use App\Ruian\ParcelNotFound;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -36,6 +37,22 @@ final class RouterTest extends TestCase
 
         self::assertSame(404, $router->handle('GET', '/b', [])->status);
         self::assertSame(404, $router->handle('POST', '/a', [])->status);
+    }
+
+    public function testAClientOverTheLimitGets429WithRetryAfter(): void
+    {
+        $dir = sys_get_temp_dir() . '/parcel_map_router_limit_' . bin2hex(random_bytes(4));
+        $router = new Router(['GET /x' => new Route(fn() => ['ok' => true], 3600)], RateLimiter::inDirectory($dir, 1, 60));
+
+        $first = $router->handle('GET', '/x', [], '1.2.3.4');
+        $second = $router->handle('GET', '/x', [], '1.2.3.4');
+        array_map('unlink', glob("$dir/*") ?: []);
+        rmdir($dir);
+
+        self::assertSame(200, $first->status);
+        self::assertSame(429, $second->status);
+        self::assertSame('no-store', $second->cacheControl);
+        self::assertGreaterThan(0, (int) $second->headers['Retry-After']);
     }
 
     /** @return iterable<string, array{\Throwable, int, string}> */

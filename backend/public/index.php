@@ -13,4 +13,9 @@ if (!is_file(__DIR__ . '/../vendor/autoload.php')) {
 require __DIR__ . '/../vendor/autoload.php';
 
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
-App\App::router()->handle($_SERVER['REQUEST_METHOD'] ?? 'GET', $path, $_GET)->send();
+$var = dirname(__DIR__) . '/var';
+// REMOTE_ADDR, not X-Forwarded-For, which any client can set. Behind a reverse proxy, limit there instead (README).
+$limiter = App\Http\RateLimiter::inDirectory("$var/ratelimit", App\App::RATE_LIMIT_PER_MINUTE, 60);
+App\App::router(limiter: $limiter)
+    ->handle($_SERVER['REQUEST_METHOD'] ?? 'GET', $path, $_GET, $_SERVER['REMOTE_ADDR'] ?? '')
+    ->send();

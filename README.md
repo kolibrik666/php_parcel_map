@@ -62,7 +62,9 @@ Odpovede ČÚZK sa ukladajú na 6 hodín do priečinka `backend/var/cache` (je v
 
 Na serveri musí mať používateľ, pod ktorým beží PHP, právo zapisovať do `backend/var` (napr. `chown www-data backend/var`). Bez neho aplikácia funguje ďalej, len bez cache na serveri.
 
-Chybný vstup vráti 400, neexistujúca parcela 404 a výpadok služby ČÚZK 502, vo všetkých prípadoch s JSON `{"error": "…"}`.
+Chybný vstup vráti 400, neexistujúca parcela 404, príliš veľa požiadaviek 429 (s hlavičkou `Retry-After`) a výpadok služby ČÚZK 502, vo všetkých prípadoch s JSON `{"error": "…"}`.
+
+Jedna IP adresa môže poslať najviac 120 požiadaviek za minútu (`App::RATE_LIMIT_PER_MINUTE`). Človek, ktorý píše a kliká, sa k limitu nepriblíži, ale jeden návštevník nemôže cez API zahltiť ČÚZK. Počítadlá sú v `backend/var/ratelimit` a súbory sú pomenované hašom IP adresy, nie adresou. Za reverznou proxy (nginx, Cloudflare) vidí PHP iba adresu proxy, takže tam treba obmedzovať na proxy, napríklad `limit_req` v nginx.
 
 ## Architektúra backendu
 
@@ -72,7 +74,7 @@ backend/
   src/
     App.php              composition root: jediné miesto, ktoré vytvára a prepája objekty
     Api/                 ApiController (routy + validácia vstupu), Router (výnimky → 400/404/502/500), Route, Response
-    Http/                infraštruktúra bez znalosti parciel: HttpClient (curl / streams), FileCache, TaskRunner
+    Http/                infraštruktúra bez znalosti parciel: HttpClient (curl / streams), FileCache, RateLimiter, TaskRunner
     Ruian/               RuianClient a služby CadastralAreas, Parcels, Buildings, ProtectedAreas, AddressSearch,
                          hodnotové objekty ParcelNumber a AddressQuery
     Wfs/                 WfsParcels: INSPIRE WFS → GeoJSON
@@ -85,6 +87,7 @@ Rozhodnutia:
 - **Cache na dvoch miestach.** Na serveri (6 hodín) chráni ČÚZK a zrýchľuje parcely pre všetkých návštevníkov, v prehliadači (1 hodina) robí opakované zobrazenie okamžitým.
 - **Súbežné volania.** Detail parcely potrebuje asi 9 dotazov na ČÚZK. Tie, ktoré na sebe nezávisia, idú naraz (`TaskRunner` a generátory), takže detail trvá 4 kolá namiesto 9 dotazov za sebou.
 - **Závislosti cez konštruktor a rozhranie `HttpClient`.** Testy dosadia `ReplayHttpClient`, ktorý odpovedá zaznamenanými odpoveďami ČÚZK. Celé API sa tak testuje bez internetu a vždy na rovnakých dátach.
+- **Limit požiadaviek na IP adresu.** API je verejné okno na ČÚZK, preto má každý klient limit 120 požiadaviek za minútu. Limiter aj cache bežia na súboroch, takže netreba Redis ani databázu, a keď do priečinka nemožno zapisovať, aplikácia ide ďalej bez nich.
 - **Žiadny framework ani knižnice za behu.** Backend má pár endpointov a framework by pridal viac kódu, než ušetrí.
 
 ## Testy
@@ -100,6 +103,7 @@ Testy bežia offline: `tests/Api/ApiTest.php` púšťa celé API proti odpovedia
 
 - **Každé volanie API vráti 502:** PHP nemá zapnuté `openssl`, alebo ČÚZK práve neodpovedá. Po úprave `php.ini` server reštartuj.
 - **Hľadanie alebo detail parcely vo frontende nefunguje:** nebeží backend na porte 8000.
+- **API vráti 429 „Příliš mnoho požadavků“:** z jednej IP adresy prišlo viac ako 120 požiadaviek za minútu. Počkaj minútu, alebo pri vývoji zmaž `backend/var/ratelimit`.
 - **API vráti „Backend is not installed“:** v `backend/` chýba `composer install`.
 - **Prepínač je na „Topografická“, hoci si vybral „Mapa“:** prehliadač nemá WebGL 2 alebo OpenFreeMap neodpovedá, mapa sa preto prepla na mapu ČÚZK. Dôvod je v konzole prehliadača.
 - **Katastrálne hranice v mape nevidno:** ČÚZK ich posiela až pri veľkom priblížení, zhruba na úroveň ulíc. Mapa vtedy ukáže nápovedu „Přibližte mapu pro zobrazení parcel“.

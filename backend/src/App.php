@@ -8,6 +8,7 @@ use App\Api\Router;
 use App\Http\CurlHttpClient;
 use App\Http\FileCache;
 use App\Http\HttpClient;
+use App\Http\RateLimiter;
 use App\Http\StreamHttpClient;
 use App\Ruian\AddressSearch;
 use App\Ruian\Buildings;
@@ -23,8 +24,14 @@ final class App
     /** How long ČÚZK answers are kept on disk: RÚIAN changes at most daily, and repeat views then skip ČÚZK. */
     public const CACHE_TTL_SECONDS = 6 * 3600;
 
-    /** Tests pass a fake HttpClient and their own cache; production uses curl (if loaded) and backend/var/cache. */
-    public static function router(?HttpClient $http = null, ?FileCache $cache = null): Router
+    /** Requests per client and minute: far above a person typing and clicking (a parcel detail is 1 request). */
+    public const RATE_LIMIT_PER_MINUTE = 120;
+
+    /**
+     * Tests pass a fake HttpClient and their own cache, and get no rate limit unless they pass one;
+     * production (index.php) uses curl (if loaded), backend/var/cache and backend/var/ratelimit.
+     */
+    public static function router(?HttpClient $http = null, ?FileCache $cache = null, ?RateLimiter $limiter = null): Router
     {
         $http ??= extension_loaded('curl') ? new CurlHttpClient() : new StreamHttpClient();
         $cache ??= FileCache::inDirectory(dirname(__DIR__) . '/var/cache', self::CACHE_TTL_SECONDS);
@@ -37,6 +44,6 @@ final class App
             new AddressSearch($ruian),
             new WfsParcels($http),
         );
-        return new Router($controller->routes());
+        return new Router($controller->routes(), $limiter);
     }
 }
