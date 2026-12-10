@@ -12,7 +12,7 @@
 # Local-only skill lock (installed with npx skills)
 skills-lock.json
 
-# Server cache of ČÚZK answers (backend/src/ruian.php)
+# Server cache of ČÚZK answers and rate-limit counters
 backend/var/
 
 # Composer packages (backend: composer install)

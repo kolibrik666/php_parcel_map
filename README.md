@@ -65,18 +65,31 @@ Chybný vstup vráti 400, neexistujúca parcela 404, príliš veľa požiadaviek
 
 Jedna IP adresa môže poslať najviac 120 požiadaviek za minútu (`App::RATE_LIMIT_PER_MINUTE`). Človek, ktorý píše a kliká, sa k limitu nepriblíži, ale jeden návštevník nemôže cez API zahltiť ČÚZK. Počítadlá sú v `backend/var/ratelimit` a súbory sú pomenované hašom IP adresy, nie adresou. Za reverznou proxy (nginx, Cloudflare) vidí PHP iba adresu proxy, takže tam treba obmedzovať na proxy, napríklad `limit_req` v nginx.
 
-## Architektúra backendu
+## Architektúra
 
 ```
 backend/
-  public/index.php       vstupný bod: autoloader, App::router()->handle(...)->send()
+  public/index.php       vstupný bod: autoloader, limit požiadaviek, App::router()->handle(...)->send()
   src/
     App.php              composition root: jediné miesto, ktoré vytvára a prepája objekty
-    Api/                 ApiController (routy + validácia vstupu), Router (výnimky → 400/404/502/500), Route, Response
+    Api/                 ApiController (routy + validácia vstupu), Router (limit → 429, výnimky → 400/404/502/500), Route, Response
     Http/                infraštruktúra bez znalosti parciel: HttpClient (curl / streams), FileCache, RateLimiter, TaskRunner
     Ruian/               RuianClient a služby CadastralAreas, Parcels, Buildings, ProtectedAreas, AddressSearch,
                          hodnotové objekty ParcelNumber a AddressQuery
   tests/                 PHPUnit, rovnaká štruktúra ako src/
+```
+
+Frontend:
+
+```
+frontend/src/
+  App.vue                stav aplikácie; vybraná parcela je v URL (?ku=…&parcela=…), takže skopírovaný odkaz ju znova otvorí
+  api.ts                 typované volania /api
+  texts.ts               všetky české texty rozhrania na jednom mieste
+  components/
+    SidePanel.vue        vyhľadávanie a detail parcely
+    InfoTable.vue        tabuľky v detaile
+    MapView.vue          mapa: podklady, katastrálna vrstva, zvýraznená parcela, tlačidlá
 ```
 
 Rozhodnutia:
@@ -86,6 +99,7 @@ Rozhodnutia:
 - **Súbežné volania.** Detail parcely potrebuje asi 9 dotazov na ČÚZK. Tie, ktoré na sebe nezávisia, idú naraz (`TaskRunner` a generátory), takže detail trvá 4 kolá namiesto 9 dotazov za sebou.
 - **Závislosti cez konštruktor a rozhranie `HttpClient`.** Testy dosadia `ReplayHttpClient`, ktorý odpovedá zaznamenanými odpoveďami ČÚZK. Celé API sa tak testuje bez internetu a vždy na rovnakých dátach.
 - **Limit požiadaviek na IP adresu.** API je verejné okno na ČÚZK, preto má každý klient limit 120 požiadaviek za minútu. Limiter aj cache bežia na súboroch, takže netreba Redis ani databázu, a keď do priečinka nemožno zapisovať, aplikácia ide ďalej bez nich.
+- **Mapy bez kľúčov a limitov.** Verejné dlaždice tile.openstreetmap.org nie sú určené pre aplikácie s väčšou návštevnosťou. Predvolená je preto mapa OpenFreeMap (zadarmo aj komerčne), knižnica MapLibre sa načíta až pre ňu a pri výpadku alebo bez WebGL sa mapa sama prepne na topografickú mapu ČÚZK.
 - **Žiadny framework ani knižnice za behu.** Backend má pár endpointov a framework by pridal viac kódu, než ušetrí.
 
 ## Testy
