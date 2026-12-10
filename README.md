@@ -3,7 +3,7 @@
 Katastrálna mapa Českej republiky: nájde parcelu podľa adresy, podľa obce alebo katastrálneho územia a čísla, alebo kliknutím do mapy, a ukáže údaje o pozemku, stavbe na ňom a o ochrane prírody (národný park, CHKO, rezervácie, Natura 2000, ochranné pásma, pamätné stromy). Dáta berie naživo z otvorených služieb ČÚZK, nič neukladá.
 
 - `backend/`: čisté PHP 8.4 bez frameworku, malé triedy s menným priestorom `App\` (autoloading cez Composer, žiadne knižnice za behu, PHPUnit iba na testy). JSON API pod `/api`.
-- `frontend/`: Vue 3 + TypeScript + Vite, mapa v Leaflete.
+- `frontend/`: Vue 3 + TypeScript + Vite, mapa v Leaflete. Podklad: vektorová mapa OpenFreeMap (MapLibre GL), topografická mapa a ortofoto ČÚZK.
 
 ## Požiadavky
 
@@ -101,6 +101,7 @@ Testy bežia offline: `tests/Api/ApiTest.php` púšťa celé API proti odpovedia
 - **Každé volanie API vráti 502:** PHP nemá zapnuté `openssl`, alebo ČÚZK práve neodpovedá. Po úprave `php.ini` server reštartuj.
 - **Hľadanie alebo detail parcely vo frontende nefunguje:** nebeží backend na porte 8000.
 - **API vráti „Backend is not installed“:** v `backend/` chýba `composer install`.
+- **Prepínač je na „Topografická“, hoci si vybral „Mapa“:** prehliadač nemá WebGL 2 alebo OpenFreeMap neodpovedá, mapa sa preto prepla na mapu ČÚZK. Dôvod je v konzole prehliadača.
 - **Katastrálne hranice v mape nevidno:** ČÚZK ich posiela až pri veľkom priblížení, zhruba na úroveň ulíc. Mapa vtedy ukáže nápovedu „Přibližte mapu pro zobrazení parcel“.
 
 Viac o návrhu a rozhodnutiach je v [docs/homepage.md](docs/homepage.md).
